@@ -5,9 +5,11 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const node_fs_1 = __importDefault(require("node:fs"));
 const node_path_1 = __importDefault(require("node:path"));
+const node_crypto_1 = require("node:crypto");
 const express_js_1 = require("@modelcontextprotocol/sdk/server/express.js");
 const mcp_js_1 = require("@modelcontextprotocol/sdk/server/mcp.js");
 const streamableHttp_js_1 = require("@modelcontextprotocol/sdk/server/streamableHttp.js");
+const express_1 = __importDefault(require("express"));
 const zod_1 = require("zod");
 const architecture_js_1 = require("./lib/architecture.js");
 const terraform_js_1 = require("./lib/terraform.js");
@@ -28,7 +30,7 @@ function readAwsSpecByServiceId(serviceId) {
     return JSON.parse(node_fs_1.default.readFileSync(full, "utf8"));
 }
 function buildServer() {
-    const server = new mcp_js_1.McpServer({ name: "cloud-labs", version: "0.1.0" });
+    const server = new mcp_js_1.McpServer({ name: "cloud-labs", version: "0.1.0" }, { capabilities: { tools: {} } });
     server.registerTool("list_services", {
         title: "List AWS services",
         description: "List AWS service spec JSONs available under src/lib/service-config/providers/aws.",
@@ -119,8 +121,112 @@ const app = (0, express_js_1.createMcpExpressApp)({
     host,
     allowedHosts: allowedHosts.length ? allowedHosts : undefined,
 });
+// Parse both JSON and x-www-form-urlencoded bodies (Claude connector uses form encoding for /token)
+app.use(express_1.default.json({ limit: "2mb" }));
+app.use(express_1.default.urlencoded({ extended: false, limit: "2mb" }));
+const clientsById = new Map();
+const codes = new Map();
+const tokens = new Set();
+function issuerFrom(req) {
+    const proto = req.headers["x-forwarded-proto"] ?? req.protocol;
+    const hostHeader = req.headers["x-forwarded-host"] ?? req.get("host") ?? `127.0.0.1:${port}`;
+    return `${proto}://${hostHeader}`;
+}
+function requireBearer(req) {
+    const h = req.get("authorization") ?? "";
+    const m = h.match(/^Bearer\s+(.+)$/i);
+    if (!m)
+        return null;
+    return m[1];
+}
+app.get("/", (_req, res) => {
+    res.status(200).type("text/plain").send("cloud-labs MCP server\n\nPOST /mcp\nGET /healthz\n");
+});
+app.get("/.well-known/oauth-protected-resource", (req, res) => {
+    const issuer = issuerFrom(req);
+    res.json({
+        resource: `${issuer}/mcp`,
+        authorization_servers: [issuer],
+    });
+});
+app.get("/.well-known/oauth-authorization-server", (req, res) => {
+    const issuer = issuerFrom(req);
+    res.json({
+        issuer,
+        authorization_endpoint: `${issuer}/authorize`,
+        token_endpoint: `${issuer}/token`,
+        registration_endpoint: `${issuer}/register`,
+        response_types_supported: ["code"],
+        grant_types_supported: ["authorization_code"],
+        code_challenge_methods_supported: ["S256"],
+        token_endpoint_auth_methods_supported: ["none"],
+    });
+});
+app.post("/register", (req, res) => {
+    const body = (req.body ?? {});
+    const redirectUris = Array.isArray(body.redirect_uris)
+        ? body.redirect_uris.filter((u) => typeof u === "string")
+        : [];
+    const client_id = (0, node_crypto_1.randomUUID)();
+    const client = { client_id, redirect_uris: redirectUris };
+    clientsById.set(client_id, client);
+    res.json({
+        client_id,
+        token_endpoint_auth_method: "none",
+        redirect_uris: redirectUris,
+    });
+});
+app.get("/authorize", (req, res) => {
+    const q = req.query;
+    const client_id = String(q.client_id ?? "");
+    const redirect_uri = String(q.redirect_uri ?? "");
+    const state = typeof q.state === "string" ? q.state : undefined;
+    const scope = typeof q.scope === "string" ? q.scope : undefined;
+    const client = clientsById.get(client_id);
+    if (!client)
+        return res.status(400).send("unknown client_id");
+    if (!client.redirect_uris.includes(redirect_uri))
+        return res.status(400).send("invalid redirect_uri");
+    const code = (0, node_crypto_1.randomUUID)();
+    codes.set(code, { clientId: client_id, redirectUri: redirect_uri, scope });
+    const u = new URL(redirect_uri);
+    u.searchParams.set("code", code);
+    if (state)
+        u.searchParams.set("state", state);
+    return res.redirect(302, u.toString());
+});
+app.post("/token", (req, res) => {
+    const body = (req.body ?? {});
+    const grant_type = String(body.grant_type ?? "");
+    const code = String(body.code ?? "");
+    const client_id = String(body.client_id ?? "");
+    const redirect_uri = String(body.redirect_uri ?? "");
+    if (grant_type && grant_type !== "authorization_code") {
+        return res.status(400).json({ error: "unsupported_grant_type" });
+    }
+    const entry = codes.get(code);
+    if (!entry)
+        return res.status(400).json({ error: "invalid_grant", error_description: "unknown code" });
+    if (entry.clientId !== client_id)
+        return res.status(400).json({ error: "invalid_client" });
+    if (entry.redirectUri !== redirect_uri)
+        return res.status(400).json({ error: "invalid_grant", error_description: "redirect_uri mismatch" });
+    codes.delete(code);
+    const access_token = (0, node_crypto_1.randomUUID)();
+    tokens.add(access_token);
+    res.json({
+        access_token,
+        token_type: "Bearer",
+        expires_in: 3600,
+        scope: entry.scope ?? "",
+    });
+});
 // Streamable HTTP endpoint
 app.post("/mcp", async (req, res) => {
+    const token = requireBearer(req);
+    if (!token || !tokens.has(token)) {
+        return res.status(401).json({ error: "unauthorized" });
+    }
     const server = buildServer();
     const transport = new streamableHttp_js_1.StreamableHTTPServerTransport({
         sessionIdGenerator: undefined, // stateless: easiest for remote "connector" usage
@@ -128,6 +234,10 @@ app.post("/mcp", async (req, res) => {
     });
     await server.connect(transport);
     await transport.handleRequest(req, res, req.body);
+});
+// Some clients accidentally POST to the base URL. Make it behave like /mcp.
+app.post("/", async (req, res) => {
+    res.redirect(307, "/mcp");
 });
 // Optional health check
 app.get("/healthz", (_req, res) => res.status(200).send("ok"));

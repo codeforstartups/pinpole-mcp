@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { Request, Response } from "express";
+import express from "express";
 import { z } from "zod";
 
 import { createArchitectureGraph } from "./lib/architecture.js";
@@ -35,7 +37,10 @@ function readAwsSpecByServiceId(serviceId: string) {
 }
 
 function buildServer() {
-  const server = new McpServer({ name: "cloud-labs", version: "0.1.0" });
+  const server = new McpServer(
+    { name: "cloud-labs", version: "0.1.0" },
+    { capabilities: { tools: {} } }
+  );
 
   server.registerTool(
     "list_services",
@@ -166,8 +171,134 @@ const app = createMcpExpressApp({
   allowedHosts: allowedHosts.length ? allowedHosts : undefined,
 });
 
+// Parse both JSON and x-www-form-urlencoded bodies (Claude connector uses form encoding for /token)
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: false, limit: "2mb" }));
+
+// --- Minimal OAuth2 (for Claude "Custom connector") --------------------------
+// Claude's remote connector probes:
+// - /.well-known/oauth-protected-resource
+// - /.well-known/oauth-authorization-server
+// - POST /register (dynamic client registration)
+// Then it performs an auth code flow (PKCE). We implement a minimal in-memory
+// auth server that auto-approves.
+
+type Client = { client_id: string; redirect_uris: string[] };
+const clientsById = new Map<string, Client>();
+const codes = new Map<string, { clientId: string; redirectUri: string; scope?: string }>();
+const tokens = new Set<string>();
+
+function issuerFrom(req: Request) {
+  const proto = (req.headers["x-forwarded-proto"] as string | undefined) ?? req.protocol;
+  const hostHeader = (req.headers["x-forwarded-host"] as string | undefined) ?? req.get("host") ?? `127.0.0.1:${port}`;
+  return `${proto}://${hostHeader}`;
+}
+
+function requireBearer(req: Request) {
+  const h = req.get("authorization") ?? "";
+  const m = h.match(/^Bearer\s+(.+)$/i);
+  if (!m) return null;
+  return m[1];
+}
+
+app.get("/", (_req: Request, res: Response) => {
+  res.status(200).type("text/plain").send("cloud-labs MCP server\n\nPOST /mcp\nGET /healthz\n");
+});
+
+app.get("/.well-known/oauth-protected-resource", (req: Request, res: Response) => {
+  const issuer = issuerFrom(req);
+  res.json({
+    resource: `${issuer}/mcp`,
+    authorization_servers: [issuer],
+  });
+});
+
+app.get("/.well-known/oauth-authorization-server", (req: Request, res: Response) => {
+  const issuer = issuerFrom(req);
+  res.json({
+    issuer,
+    authorization_endpoint: `${issuer}/authorize`,
+    token_endpoint: `${issuer}/token`,
+    registration_endpoint: `${issuer}/register`,
+    response_types_supported: ["code"],
+    grant_types_supported: ["authorization_code"],
+    code_challenge_methods_supported: ["S256"],
+    token_endpoint_auth_methods_supported: ["none"],
+  });
+});
+
+app.post("/register", (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const redirectUris = Array.isArray(body.redirect_uris)
+    ? (body.redirect_uris.filter((u) => typeof u === "string") as string[])
+    : [];
+  const client_id = randomUUID();
+  const client: Client = { client_id, redirect_uris: redirectUris };
+  clientsById.set(client_id, client);
+  res.json({
+    client_id,
+    token_endpoint_auth_method: "none",
+    redirect_uris: redirectUris,
+  });
+});
+
+app.get("/authorize", (req: Request, res: Response) => {
+  const q = req.query as Record<string, unknown>;
+  const client_id = String(q.client_id ?? "");
+  const redirect_uri = String(q.redirect_uri ?? "");
+  const state = typeof q.state === "string" ? q.state : undefined;
+  const scope = typeof q.scope === "string" ? q.scope : undefined;
+
+  const client = clientsById.get(client_id);
+  if (!client) return res.status(400).send("unknown client_id");
+  if (!client.redirect_uris.includes(redirect_uri))
+    return res.status(400).send("invalid redirect_uri");
+
+  const code = randomUUID();
+  codes.set(code, { clientId: client_id, redirectUri: redirect_uri, scope });
+
+  const u = new URL(redirect_uri);
+  u.searchParams.set("code", code);
+  if (state) u.searchParams.set("state", state);
+  return res.redirect(302, u.toString());
+});
+
+app.post("/token", (req: Request, res: Response) => {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const grant_type = String(body.grant_type ?? "");
+  const code = String(body.code ?? "");
+  const client_id = String(body.client_id ?? "");
+  const redirect_uri = String(body.redirect_uri ?? "");
+
+  if (grant_type && grant_type !== "authorization_code") {
+    return res.status(400).json({ error: "unsupported_grant_type" });
+  }
+
+  const entry = codes.get(code);
+  if (!entry) return res.status(400).json({ error: "invalid_grant", error_description: "unknown code" });
+  if (entry.clientId !== client_id)
+    return res.status(400).json({ error: "invalid_client" });
+  if (entry.redirectUri !== redirect_uri)
+    return res.status(400).json({ error: "invalid_grant", error_description: "redirect_uri mismatch" });
+
+  codes.delete(code);
+  const access_token = randomUUID();
+  tokens.add(access_token);
+
+  res.json({
+    access_token,
+    token_type: "Bearer",
+    expires_in: 3600,
+    scope: entry.scope ?? "",
+  });
+});
+
 // Streamable HTTP endpoint
 app.post("/mcp", async (req: Request, res: Response) => {
+  const token = requireBearer(req);
+  if (!token || !tokens.has(token)) {
+    return res.status(401).json({ error: "unauthorized" });
+  }
   const server = buildServer();
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined, // stateless: easiest for remote "connector" usage
@@ -175,6 +306,11 @@ app.post("/mcp", async (req: Request, res: Response) => {
   });
   await server.connect(transport);
   await transport.handleRequest(req, res, req.body);
+});
+
+// Some clients accidentally POST to the base URL. Make it behave like /mcp.
+app.post("/", async (req: Request, res: Response) => {
+  res.redirect(307, "/mcp");
 });
 
 // Optional health check
