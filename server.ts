@@ -32,7 +32,7 @@ function requireString(value: unknown, name: string): string {
 }
 
 const server = new Server(
-  { name: "canvasflow-infra", version: "0.1.0" },
+  { name: "PinPole-infra", version: "0.1.0" },
   { capabilities: { tools: {} } }
 );
 
@@ -45,7 +45,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: "export_terraform",
         description:
-          "Generate Terraform project files from a CanvasFlow architecture graph.",
+          "Generate Terraform project files from a PinPole architecture graph.",
         inputSchema: {
           type: "object",
           properties: {

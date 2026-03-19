@@ -24,7 +24,7 @@ function requireString(value, name) {
     }
     return value;
 }
-const server = new index_js_1.Server({ name: "canvasflow-infra", version: "0.1.0" }, { capabilities: { tools: {} } });
+const server = new index_js_1.Server({ name: "PinPole-infra", version: "0.1.0" }, { capabilities: { tools: {} } });
 const REPO_ROOT = process.cwd();
 const AWS_SPECS_DIR = node_path_1.default.join(REPO_ROOT, "src", "lib", "service-config", "providers", "aws");
 server.setRequestHandler(types_js_1.ListToolsRequestSchema, async () => {
@@ -32,7 +32,7 @@ server.setRequestHandler(types_js_1.ListToolsRequestSchema, async () => {
         tools: [
             {
                 name: "export_terraform",
-                description: "Generate Terraform project files from a CanvasFlow architecture graph.",
+                description: "Generate Terraform project files from a PinPole architecture graph.",
                 inputSchema: {
                     type: "object",
                     properties: {

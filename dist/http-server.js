@@ -98,7 +98,7 @@ function buildServer() {
     });
     server.registerTool("export_terraform", {
         title: "Export Terraform",
-        description: "Generate Terraform project files from an ArchitectureGraph (CanvasFlow).",
+        description: "Generate Terraform project files from an ArchitectureGraph (PinPole).",
         inputSchema: zod_1.z.object({
             graph: zod_1.z.custom(),
         }),

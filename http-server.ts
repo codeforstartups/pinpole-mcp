@@ -142,7 +142,7 @@ function buildServer() {
     {
       title: "Export Terraform",
       description:
-        "Generate Terraform project files from an ArchitectureGraph (CanvasFlow).",
+        "Generate Terraform project files from an ArchitectureGraph (PinPole).",
       inputSchema: z.object({
         graph: z.custom<ArchitectureGraph>(),
       }),
