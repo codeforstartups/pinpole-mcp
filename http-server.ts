@@ -38,7 +38,7 @@ function readAwsSpecByServiceId(serviceId: string) {
 
 function buildServer() {
   const server = new McpServer(
-    { name: "cloud-labs", version: "0.1.0" },
+    { name: "pinpole", version: "0.1.0" },
     { capabilities: { tools: {} } }
   );
 
@@ -202,7 +202,7 @@ function requireBearer(req: Request) {
 }
 
 app.get("/", (_req: Request, res: Response) => {
-  res.status(200).type("text/plain").send("cloud-labs MCP server\n\nPOST /mcp\nGET /healthz\n");
+  res.status(200).type("text/plain").send("pinpole MCP server\n\nPOST /mcp\nGET /healthz\n");
 });
 
 app.get("/.well-known/oauth-protected-resource", (req: Request, res: Response) => {

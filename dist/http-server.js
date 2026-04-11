@@ -30,7 +30,7 @@ function readAwsSpecByServiceId(serviceId) {
     return JSON.parse(node_fs_1.default.readFileSync(full, "utf8"));
 }
 function buildServer() {
-    const server = new mcp_js_1.McpServer({ name: "cloud-labs", version: "0.1.0" }, { capabilities: { tools: {} } });
+    const server = new mcp_js_1.McpServer({ name: "pinpole", version: "0.1.0" }, { capabilities: { tools: {} } });
     server.registerTool("list_services", {
         title: "List AWS services",
         description: "List AWS service spec JSONs available under src/lib/service-config/providers/aws.",
@@ -140,7 +140,7 @@ function requireBearer(req) {
     return m[1];
 }
 app.get("/", (_req, res) => {
-    res.status(200).type("text/plain").send("cloud-labs MCP server\n\nPOST /mcp\nGET /healthz\n");
+    res.status(200).type("text/plain").send("pinpole MCP server\n\nPOST /mcp\nGET /healthz\n");
 });
 app.get("/.well-known/oauth-protected-resource", (req, res) => {
     const issuer = issuerFrom(req);
