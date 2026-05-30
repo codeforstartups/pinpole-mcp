@@ -7,6 +7,13 @@ function norm(s) {
 }
 function guessPattern(prompt) {
     const p = norm(prompt);
+    if (p.includes("self-healing") ||
+        p.includes("self healing") ||
+        p.includes("remediat") ||
+        p.includes("fault-tolerant") ||
+        p.includes("fault tolerant") ||
+        (p.includes("agent") && (p.includes("rag") || p.includes("recovery"))))
+        return "self-healing-rag";
     if (p.includes("fan out") || p.includes("fanout") || p.includes("pub/sub"))
         return "fanout";
     if (p.includes("multi region") || p.includes("multi-region") || p.includes("route 53"))
@@ -103,6 +110,75 @@ function createArchitectureGraph(input) {
                 edge(fast.id, buf.id, "enqueue"),
                 edge(buf.id, workers.id, "poll"),
                 edge(workers.id, ddb.id),
+            ],
+        };
+    }
+    if (pattern === "self-healing-rag") {
+        // Ingress
+        const cf = node("cloudfront", "CloudFront", 0, 0);
+        const api = node("api-gateway", "API Gateway (HTTP)", 220, 0, { apiName: "agent-api" });
+        const orchestrator = node("lambda", "Agent Orchestrator", 440, 0, {
+            memoryMB: 1024,
+            timeoutSeconds: 60,
+        });
+        // RAG retrieval + LLM
+        const kb = node("bedrock-knowledge-base", "RAG Vector Store", 440, -180);
+        const llm = node("bedrock", "LLM (Bedrock)", 1100, -320);
+        // Fan-out to agent workers
+        const taskBus = node("sns", "Agent Task Bus", 660, 0);
+        const qa = node("sqs", "Agent Queue A", 880, -150);
+        const qb = node("sqs", "Agent Queue B", 880, 0);
+        const qc = node("sqs", "Agent Queue C", 880, 150);
+        const dlq = node("sqs", "Agent DLQ", 880, 320, { messageRetentionDays: 14 });
+        const wa = node("lambda", "Agent A", 1100, -150, { timeoutSeconds: 120 });
+        const wb = node("lambda", "Agent B", 1100, 0, { timeoutSeconds: 120 });
+        const wc = node("lambda", "Agent C", 1100, 150, { timeoutSeconds: 120 });
+        // State + artifacts
+        const ddb = node("dynamodb", "Agent State", 1320, -60, { partitionKey: "agentId", sortKey: "runId" });
+        const s3 = node("s3", "Artifacts", 1320, 80);
+        // Self-healing control loop
+        const alarms = node("cloudwatch", "Health Alarms", 1100, 300);
+        const recoveryBus = node("eventbridge", "Recovery Bus", 1320, 300);
+        const remediator = node("lambda", "Self-Healing Remediator", 1540, 300, {
+            memoryMB: 512,
+            timeoutSeconds: 60,
+        });
+        const reroutePipe = node("eventbridge-pipes", "DLQ Reroute Pipe", 1100, 460, {
+            sourceType: "sqs",
+            targetType: "lambda",
+        });
+        return {
+            nodes: [
+                cf, api, orchestrator, kb, llm, taskBus, qa, qb, qc, dlq,
+                wa, wb, wc, ddb, s3, alarms, recoveryBus, remediator, reroutePipe,
+            ],
+            edges: [
+                edge(cf.id, api.id),
+                edge(api.id, orchestrator.id, "sync"),
+                edge(orchestrator.id, kb.id, "retrieve"),
+                edge(orchestrator.id, taskBus.id, "dispatch"),
+                edge(taskBus.id, qa.id),
+                edge(taskBus.id, qb.id),
+                edge(taskBus.id, qc.id),
+                edge(qa.id, wa.id, "poll"),
+                edge(qb.id, wb.id, "poll"),
+                edge(qc.id, wc.id, "poll"),
+                edge(wa.id, llm.id, "invoke"),
+                edge(wb.id, llm.id, "invoke"),
+                edge(wc.id, llm.id, "invoke"),
+                edge(wa.id, ddb.id),
+                edge(wb.id, ddb.id),
+                edge(wc.id, s3.id),
+                // Health monitoring → alarm → recovery bus → remediation
+                edge(wa.id, alarms.id, "monitor"),
+                edge(wb.id, alarms.id, "monitor"),
+                edge(wc.id, alarms.id, "monitor"),
+                edge(alarms.id, recoveryBus.id, "alarm"),
+                edge(recoveryBus.id, remediator.id, "trigger"),
+                edge(remediator.id, orchestrator.id, "re-provision"),
+                // Failed agent messages → DLQ → Pipe → back to orchestrator
+                edge(dlq.id, reroutePipe.id, "source"),
+                edge(reroutePipe.id, orchestrator.id, "reroute"),
             ],
         };
     }

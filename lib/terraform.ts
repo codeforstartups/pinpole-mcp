@@ -39,15 +39,46 @@ export function generateTerraformProject(input: ArchitectureGraph) {
   const sqs = nodes.filter((n) => n.serviceType === "sqs");
   const dynamodb = nodes.filter((n) => n.serviceType === "dynamodb");
   const sns = nodes.filter((n) => n.serviceType === "sns");
+  const eventbuses = nodes.filter((n) => n.serviceType === "eventbridge");
+  const pipes = nodes.filter((n) => n.serviceType === "eventbridge-pipes");
 
-  const nameOf = (n: (typeof nodes)[number]) =>
-    slug(`${n.serviceType}_${n.id}_${n.label}`);
+  // Short id segment + length cap so AWS `name` fields (wrapped with
+  // PinPole- prefixes and -role/-errors suffixes) stay within the 64-char limit.
+  const nameOf = (n: (typeof nodes)[number]) => {
+    const shortId = n.id.replace(/-/g, "").slice(-8) || n.id;
+    return slug(`${n.serviceType}_${shortId}_${n.label}`).slice(0, 38);
+  };
 
   const lambdaResName = new Map(lambdas.map((n) => [n.id, nameOf(n)]));
   const apiResName = new Map(apis.map((n) => [n.id, nameOf(n)]));
   const sqsResName = new Map(sqs.map((n) => [n.id, nameOf(n)]));
   const ddbResName = new Map(dynamodb.map((n) => [n.id, nameOf(n)]));
   const snsResName = new Map(sns.map((n) => [n.id, nameOf(n)]));
+  const ebResName = new Map(eventbuses.map((n) => [n.id, nameOf(n)]));
+  const pipeResName = new Map(pipes.map((n) => [n.id, nameOf(n)]));
+
+  const sourceArnRef = (n: (typeof nodes)[number]): string | null => {
+    switch (n.serviceType) {
+      case "sqs":
+        return sqsResName.has(n.id) ? `aws_sqs_queue.${sqsResName.get(n.id)}.arn` : null;
+      default:
+        return null;
+    }
+  };
+  const targetArnRef = (n: (typeof nodes)[number]): string | null => {
+    switch (n.serviceType) {
+      case "lambda":
+        return lambdaResName.has(n.id) ? `aws_lambda_function.${lambdaResName.get(n.id)}.arn` : null;
+      case "sqs":
+        return sqsResName.has(n.id) ? `aws_sqs_queue.${sqsResName.get(n.id)}.arn` : null;
+      case "sns":
+        return snsResName.has(n.id) ? `aws_sns_topic.${snsResName.get(n.id)}.arn` : null;
+      case "eventbridge":
+        return ebResName.has(n.id) ? `aws_cloudwatch_event_bus.${ebResName.get(n.id)}.arn` : null;
+      default:
+        return null;
+    }
+  };
 
   const main: string[] = [];
 
@@ -125,6 +156,42 @@ export function generateTerraformProject(input: ArchitectureGraph) {
     );
   }
 
+  for (const b of eventbuses) {
+    const res = ebResName.get(b.id)!;
+    main.push(
+      `resource "aws_cloudwatch_event_bus" "${res}" {\n  name = ${tfString(
+        `PinPole-${res}`
+      )}\n}\n`
+    );
+  }
+
+  for (const p of pipes) {
+    const res = pipeResName.get(p.id)!;
+    const srcNode = edges
+      .filter((e) => e.target === p.id)
+      .map((e) => byId.get(e.source))
+      .find(Boolean);
+    const tgtNode = edges
+      .filter((e) => e.source === p.id)
+      .map((e) => byId.get(e.target))
+      .find(Boolean);
+    const srcArn = srcNode ? sourceArnRef(srcNode) : null;
+    const tgtArn = tgtNode ? targetArnRef(tgtNode) : null;
+    if (!srcArn || !tgtArn) continue;
+
+    main.push(
+      `resource "aws_iam_role" "pipe_${res}" {\n  name = ${tfString(
+        `PinPole-pipe-${res}-role`
+      )}\n\n  assume_role_policy = jsonencode({\n    Version = "2012-10-17"\n    Statement = [{\n      Action = "sts:AssumeRole"\n      Effect = "Allow"\n      Principal = { Service = "pipes.amazonaws.com" }\n    }]\n  })\n}\n`,
+      `resource "aws_iam_role_policy" "pipe_${res}" {\n  name = ${tfString(
+        `${res}-source-target`
+      )}\n  role = aws_iam_role.pipe_${res}.id\n\n  policy = jsonencode({\n    Version = "2012-10-17"\n    Statement = [\n      {\n        Effect = "Allow"\n        Action = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes"]\n        Resource = ${srcArn}\n      },\n      {\n        Effect = "Allow"\n        Action = ["lambda:InvokeFunction", "sqs:SendMessage", "sns:Publish", "events:PutEvents"]\n        Resource = ${tgtArn}\n      }\n    ]\n  })\n}\n`,
+      `resource "aws_pipes_pipe" "${res}" {\n  name     = ${tfString(
+        `PinPole-${res}`
+      )}\n  role_arn = aws_iam_role.pipe_${res}.arn\n  source   = ${srcArn}\n  target   = ${tgtArn}\n}\n`
+    );
+  }
+
   for (const ln of lambdas) {
     const res = lambdaResName.get(ln.id)!;
     const runtime = String(ln.config?.runtime ?? "nodejs20.x");
@@ -173,7 +240,7 @@ export function generateTerraformProject(input: ArchitectureGraph) {
 
     main.push(
       `resource "aws_lambda_permission" "${apiRes}_invoke_${lambdaName}" {\n  statement_id  = ${tfString(
-        `AllowExecutionFromAPIGateway-${apiRes}-${lambdaName}`
+        `AllowAPIGW-${apiRes}-${lambdaName}`.slice(0, 100)
       )}\n  action        = "lambda:InvokeFunction"\n  function_name = aws_lambda_function.${lambdaName}.function_name\n  principal     = "apigateway.amazonaws.com"\n  source_arn    = "\${aws_apigatewayv2_api.${apiRes}.execution_arn}/*/*"\n}\n`,
       `resource "aws_apigatewayv2_integration" "${apiRes}_lambda_${lambdaName}" {\n  api_id                 = aws_apigatewayv2_api.${apiRes}.id\n  integration_type       = "AWS_PROXY"\n  integration_uri        = aws_lambda_function.${lambdaName}.invoke_arn\n  payload_format_version = "2.0"\n}\n`,
       `resource "aws_apigatewayv2_route" "${apiRes}_any" {\n  api_id    = aws_apigatewayv2_api.${apiRes}.id\n  route_key = "ANY /"\n  target    = "integrations/\${aws_apigatewayv2_integration.${apiRes}_lambda_${lambdaName}.id}"\n}\n`
@@ -190,6 +257,33 @@ export function generateTerraformProject(input: ArchitectureGraph) {
       if (!qRes || !lRes) continue;
       main.push(
         `resource "aws_lambda_event_source_mapping" "sqs_${qRes}_to_${lRes}" {\n  event_source_arn = aws_sqs_queue.${qRes}.arn\n  function_name    = aws_lambda_function.${lRes}.arn\n  batch_size       = 10\n}\n`
+      );
+    }
+
+    // Self-healing: Lambda → CloudWatch == health alarm on that function.
+    if (src.serviceType === "lambda" && dst.serviceType === "cloudwatch") {
+      const lRes = lambdaResName.get(src.id);
+      if (!lRes) continue;
+      main.push(
+        `resource "aws_cloudwatch_metric_alarm" "health_${lRes}" {\n  alarm_name          = ${tfString(
+          `PinPole-${lRes}-errors`
+        )}\n  namespace           = "AWS/Lambda"\n  metric_name         = "Errors"\n  statistic           = "Sum"\n  comparison_operator = "GreaterThanThreshold"\n  threshold           = 0\n  period              = 60\n  evaluation_periods  = 1\n  treat_missing_data  = "notBreaching"\n\n  dimensions = {\n    FunctionName = aws_lambda_function.${lRes}.function_name\n  }\n}\n`
+      );
+    }
+
+    // Self-healing: EventBridge → Lambda == remediation rule on alarm state change.
+    // CloudWatch alarm events go to the DEFAULT bus, so the rule omits event_bus_name.
+    if (src.serviceType === "eventbridge" && dst.serviceType === "lambda") {
+      const lRes = lambdaResName.get(dst.id);
+      if (!lRes) continue;
+      main.push(
+        `resource "aws_cloudwatch_event_rule" "remediate_${lRes}" {\n  name        = ${tfString(
+          `PinPole-remediate-${lRes}`
+        )}\n  description = "Invoke remediation when a CloudWatch alarm enters ALARM"\n\n  event_pattern = jsonencode({\n    source        = ["aws.cloudwatch"]\n    "detail-type" = ["CloudWatch Alarm State Change"]\n    detail = { state = { value = ["ALARM"] } }\n  })\n}\n`,
+        `resource "aws_cloudwatch_event_target" "remediate_${lRes}" {\n  rule = aws_cloudwatch_event_rule.remediate_${lRes}.name\n  arn  = aws_lambda_function.${lRes}.arn\n}\n`,
+        `resource "aws_lambda_permission" "remediate_${lRes}" {\n  statement_id  = ${tfString(
+          `AllowEventBridgeRemediation-${lRes}`
+        )}\n  action        = "lambda:InvokeFunction"\n  function_name = aws_lambda_function.${lRes}.function_name\n  principal     = "events.amazonaws.com"\n  source_arn    = aws_cloudwatch_event_rule.remediate_${lRes}.arn\n}\n`
       );
     }
   }
