@@ -1,0 +1,14 @@
+{
+  "_comment": "Local testing against a dev server started with ALLOW_DEV_USER_HEADER=1. No token needed; PINPOLE_DEV_USER_ID is your Firebase user id (uid). Build first: npm run mcp:build.",
+  "mcpServers": {
+    "pinpole-local": {
+      "command": "node",
+      "args": ["/absolute/path/to/cloud-labs/mcp/dist/server.js"],
+      "cwd": "/absolute/path/to/cloud-labs",
+      "env": {
+        "PINPOLE_BASE_URL": "http://localhost:3031",
+        "PINPOLE_DEV_USER_ID": "YOUR_FIREBASE_UID"
+      }
+    }
+  }
+}

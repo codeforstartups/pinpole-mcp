@@ -1,114 +1,13 @@
-"use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-const node_fs_1 = __importDefault(require("node:fs"));
-const node_path_1 = __importDefault(require("node:path"));
-const node_crypto_1 = require("node:crypto");
-const express_js_1 = require("@modelcontextprotocol/sdk/server/express.js");
-const mcp_js_1 = require("@modelcontextprotocol/sdk/server/mcp.js");
-const streamableHttp_js_1 = require("@modelcontextprotocol/sdk/server/streamableHttp.js");
-const express_1 = __importDefault(require("express"));
-const zod_1 = require("zod");
-const architecture_js_1 = require("./lib/architecture.js");
-const terraform_js_1 = require("./lib/terraform.js");
-const REPO_ROOT = process.cwd();
-const AWS_SPECS_DIR = node_path_1.default.join(REPO_ROOT, "src", "lib", "service-config", "providers", "aws");
-function listAwsSpecFiles() {
-    if (!node_fs_1.default.existsSync(AWS_SPECS_DIR))
-        return [];
-    return node_fs_1.default
-        .readdirSync(AWS_SPECS_DIR)
-        .filter((f) => f.endsWith(".json"))
-        .sort((a, b) => a.localeCompare(b));
-}
-function readAwsSpecByServiceId(serviceId) {
-    const full = node_path_1.default.join(AWS_SPECS_DIR, `${serviceId}.json`);
-    if (!node_fs_1.default.existsSync(full))
-        return null;
-    return JSON.parse(node_fs_1.default.readFileSync(full, "utf8"));
-}
+import { randomUUID } from "node:crypto";
+import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import express from "express";
+import { PinpoleClient } from "./lib/client.js";
+import { registerPinpoleTools } from "./lib/tools.js";
 function buildServer() {
-    const server = new mcp_js_1.McpServer({ name: "pinpole", version: "0.1.0" }, { capabilities: { tools: {} } });
-    server.registerTool("list_services", {
-        title: "List AWS services",
-        description: "List AWS service spec JSONs available under src/lib/service-config/providers/aws.",
-        inputSchema: zod_1.z.object({}).optional(),
-        outputSchema: zod_1.z.object({
-            count: zod_1.z.number(),
-            services: zod_1.z.array(zod_1.z.object({
-                serviceId: zod_1.z.string(),
-                serviceName: zod_1.z.string(),
-                provider: zod_1.z.string(),
-                version: zod_1.z.number(),
-                file: zod_1.z.string(),
-            })),
-        }),
-    }, async () => {
-        const services = listAwsSpecFiles()
-            .map((f) => {
-            const spec = JSON.parse(node_fs_1.default.readFileSync(node_path_1.default.join(AWS_SPECS_DIR, f), "utf8"));
-            return {
-                serviceId: spec.serviceId ?? f.replace(/\.json$/i, ""),
-                serviceName: spec.serviceName ?? spec.serviceId ?? f.replace(/\.json$/i, ""),
-                provider: spec.provider ?? "aws",
-                version: spec.version ?? 1,
-                file: `src/lib/service-config/providers/aws/${f}`,
-            };
-        })
-            .sort((a, b) => a.serviceName.localeCompare(b.serviceName));
-        const output = { services, count: services.length };
-        return {
-            content: [{ type: "text", text: JSON.stringify(output, null, 2) }],
-            structuredContent: output,
-        };
-    });
-    server.registerTool("get_service_spec", {
-        title: "Get service spec",
-        description: "Fetch the service-config JSON spec by serviceId (e.g. 'lambda', 'api-gateway').",
-        inputSchema: zod_1.z.object({ serviceId: zod_1.z.string().min(1) }),
-    }, async ({ serviceId }) => {
-        const spec = readAwsSpecByServiceId(serviceId);
-        const output = spec ?? { error: "spec_not_found", serviceId };
-        return {
-            content: [{ type: "text", text: JSON.stringify(output, null, 2) }],
-        };
-    });
-    server.registerTool("create_architecture", {
-        title: "Create architecture graph",
-        description: "Generate an ArchitectureGraph from a natural-language prompt (fan-out, buffering, multi-region, etc.).",
-        inputSchema: zod_1.z.object({
-            prompt: zod_1.z.string().min(1),
-            pattern: zod_1.z
-                .enum([
-                "fanout",
-                "ingest-buffer-process",
-                "sync-fastpath-async-backend",
-                "multi-region-edge",
-            ])
-                .optional(),
-        }),
-    }, async ({ prompt, pattern }) => {
-        const graph = (0, architecture_js_1.createArchitectureGraph)({ prompt, pattern });
-        return {
-            content: [{ type: "text", text: JSON.stringify(graph, null, 2) }],
-            structuredContent: graph,
-        };
-    });
-    server.registerTool("export_terraform", {
-        title: "Export Terraform",
-        description: "Generate Terraform project files from an ArchitectureGraph (PinPole).",
-        inputSchema: zod_1.z.object({
-            graph: zod_1.z.custom(),
-        }),
-    }, async ({ graph }) => {
-        const out = (0, terraform_js_1.generateTerraformProject)(graph);
-        return {
-            content: [{ type: "text", text: JSON.stringify(out, null, 2) }],
-            structuredContent: out,
-        };
-    });
+    const server = new McpServer({ name: "pinpole", version: "0.2.0" }, { capabilities: { tools: {} } });
+    registerPinpoleTools(server, PinpoleClient.fromEnv());
     return server;
 }
 const host = process.env.MCP_HOST ?? "0.0.0.0";
@@ -117,13 +16,13 @@ const allowedHosts = (process.env.MCP_ALLOWED_HOSTS ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-const app = (0, express_js_1.createMcpExpressApp)({
+const app = createMcpExpressApp({
     host,
     allowedHosts: allowedHosts.length ? allowedHosts : undefined,
 });
 // Parse both JSON and x-www-form-urlencoded bodies (Claude connector uses form encoding for /token)
-app.use(express_1.default.json({ limit: "2mb" }));
-app.use(express_1.default.urlencoded({ extended: false, limit: "2mb" }));
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: false, limit: "2mb" }));
 const clientsById = new Map();
 const codes = new Map();
 const tokens = new Set();
@@ -167,7 +66,7 @@ app.post("/register", (req, res) => {
     const redirectUris = Array.isArray(body.redirect_uris)
         ? body.redirect_uris.filter((u) => typeof u === "string")
         : [];
-    const client_id = (0, node_crypto_1.randomUUID)();
+    const client_id = randomUUID();
     const client = { client_id, redirect_uris: redirectUris };
     clientsById.set(client_id, client);
     res.json({
@@ -187,7 +86,7 @@ app.get("/authorize", (req, res) => {
         return res.status(400).send("unknown client_id");
     if (!client.redirect_uris.includes(redirect_uri))
         return res.status(400).send("invalid redirect_uri");
-    const code = (0, node_crypto_1.randomUUID)();
+    const code = randomUUID();
     codes.set(code, { clientId: client_id, redirectUri: redirect_uri, scope });
     const u = new URL(redirect_uri);
     u.searchParams.set("code", code);
@@ -212,7 +111,7 @@ app.post("/token", (req, res) => {
     if (entry.redirectUri !== redirect_uri)
         return res.status(400).json({ error: "invalid_grant", error_description: "redirect_uri mismatch" });
     codes.delete(code);
-    const access_token = (0, node_crypto_1.randomUUID)();
+    const access_token = randomUUID();
     tokens.add(access_token);
     res.json({
         access_token,
@@ -228,7 +127,7 @@ app.post("/mcp", async (req, res) => {
         return res.status(401).json({ error: "unauthorized" });
     }
     const server = buildServer();
-    const transport = new streamableHttp_js_1.StreamableHTTPServerTransport({
+    const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined, // stateless: easiest for remote "connector" usage
         enableJsonResponse: true, // no SSE required for our tools
     });

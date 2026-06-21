@@ -1,6 +1,3 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.generateTerraformProject = generateTerraformProject;
 function slug(s) {
     return (s
         .toLowerCase()
@@ -11,7 +8,7 @@ function slug(s) {
 function tfString(s) {
     return JSON.stringify(s);
 }
-function generateTerraformProject(input) {
+export function generateTerraformProject(input) {
     const nodes = input.nodes;
     const edges = input.edges;
     const byId = new Map(nodes.map((n) => [n.id, n]));

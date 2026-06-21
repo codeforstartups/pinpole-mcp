@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "pinpole": {
+      "command": "npx",
+      "args": ["-y", "@pinpole/mcp"],
+      "env": {
+        "PINPOLE_API_TOKEN": "pp_live_REPLACE_ME",
+        "PINPOLE_BASE_URL": "https://app.pinpole.cloud"
+      }
+    }
+  }
+}

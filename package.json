@@ -1,0 +1,50 @@
+{
+  "name": "@pinpole/mcp",
+  "version": "0.2.1",
+  "description": "Pinpole MCP server — design cloud architectures, run cost simulations, and draw on the Pinpole canvas from Claude Code, Cursor, and Codex.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://pinpole.cloud",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pinpole/mcp-server.git"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "pinpole",
+    "cloud-architecture",
+    "aws",
+    "claude",
+    "cursor",
+    "codex"
+  ],
+  "bin": {
+    "pinpole-mcp": "bin/pinpole-mcp.mjs"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "start:http": "node dist/http-server.js",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "express": "^5.0.0",
+    "nanoid": "^5.1.7",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  }
+}

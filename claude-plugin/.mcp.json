@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "pinpole": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@pinpole/mcp"],
+      "env": {
+        "PINPOLE_API_TOKEN": "${PINPOLE_API_TOKEN}",
+        "PINPOLE_BASE_URL": "${PINPOLE_BASE_URL:-https://app.pinpole.cloud}"
+      }
+    }
+  }
+}

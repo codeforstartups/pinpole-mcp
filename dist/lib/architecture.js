@@ -1,7 +1,4 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.createArchitectureGraph = createArchitectureGraph;
-const node_crypto_1 = require("node:crypto");
+import { randomUUID } from "node:crypto";
 function norm(s) {
     return s.toLowerCase().replace(/\s+/g, " ").trim();
 }
@@ -24,7 +21,7 @@ function guessPattern(prompt) {
 }
 function node(serviceType, label, x, y, config = {}) {
     return {
-        id: (0, node_crypto_1.randomUUID)(),
+        id: randomUUID(),
         serviceType,
         label,
         config,
@@ -32,9 +29,9 @@ function node(serviceType, label, x, y, config = {}) {
     };
 }
 function edge(source, target, label) {
-    return { id: (0, node_crypto_1.randomUUID)(), source, target, label };
+    return { id: randomUUID(), source, target, label };
 }
-function createArchitectureGraph(input) {
+export function createArchitectureGraph(input) {
     const pattern = input.pattern ?? guessPattern(input.prompt);
     // Coordinates: left-to-right, with vertical branches.
     if (pattern === "fanout") {
