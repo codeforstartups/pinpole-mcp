@@ -7,7 +7,10 @@
   "homepage": "https://pinpole.cloud",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pinpole/mcp-server.git"
+    "url": "git+https://github.com/codeforstartups/pinpole-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/codeforstartups/pinpole-mcp/issues"
   },
   "keywords": [
     "mcp",

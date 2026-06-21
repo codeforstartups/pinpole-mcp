@@ -129,6 +129,6 @@ scaffolding Claude's custom-connector probe expects). Env: `MCP_HOST`, `MCP_PORT
 
 - Pinpole — https://pinpole.cloud
 - App — https://app.pinpole.cloud
-- Issues & source — https://github.com/pinpole/mcp-server
+- Issues & source — https://github.com/codeforstartups/pinpole-mcp
 
 MIT licensed.
