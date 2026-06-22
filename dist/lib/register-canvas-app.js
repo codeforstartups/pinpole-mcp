@@ -1,0 +1,42 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { registerAppResource, RESOURCE_MIME_TYPE, RESOURCE_URI_META_KEY, } from "@modelcontextprotocol/ext-apps/server";
+/** Shared MCP App resource for all canvas tools. */
+export const PINPOLE_CANVAS_UI_URI = "ui://pinpole/canvas";
+/** Attach to canvas tools so Cursor renders the MCP App inline in chat. */
+export const CANVAS_TOOL_UI_META = {
+    ui: { resourceUri: PINPOLE_CANVAS_UI_URI },
+    [RESOURCE_URI_META_KEY]: PINPOLE_CANVAS_UI_URI,
+};
+/** Fetch fallback only — primary render uses structuredContent.architecture (no nested iframe). */
+const CANVAS_APP_CSP = {
+    connectDomains: ["http://localhost:3000", "https://app.pinpole.cloud"],
+};
+function loadCanvasAppHtml() {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const path = join(here, "..", "mcp-apps", "canvas.html");
+    return readFileSync(path, "utf8");
+}
+let cachedHtml;
+function canvasAppHtml() {
+    if (!cachedHtml)
+        cachedHtml = loadCanvasAppHtml();
+    return cachedHtml;
+}
+/** Register the Pinpole canvas MCP App HTML resource. */
+export function registerPinpoleCanvasApp(server) {
+    registerAppResource(server, "Pinpole canvas", PINPOLE_CANVAS_UI_URI, {
+        description: "Read-only Pinpole architecture canvas for inline chat display.",
+        _meta: { ui: { csp: CANVAS_APP_CSP, prefersBorder: true } },
+    }, async () => ({
+        contents: [
+            {
+                uri: PINPOLE_CANVAS_UI_URI,
+                mimeType: RESOURCE_MIME_TYPE,
+                text: canvasAppHtml(),
+                _meta: { ui: { csp: CANVAS_APP_CSP } },
+            },
+        ],
+    }));
+}

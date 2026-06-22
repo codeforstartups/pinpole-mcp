@@ -1,146 +1,120 @@
-import { randomUUID } from "node:crypto";
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import express from "express";
+import { clientFromBearer, introspectToken } from "./lib/auth.js";
 import { PinpoleClient } from "./lib/client.js";
-import { registerPinpoleTools } from "./lib/tools.js";
-function buildServer() {
-    const server = new McpServer({ name: "pinpole", version: "0.2.0" }, { capabilities: { tools: {} } });
-    registerPinpoleTools(server, PinpoleClient.fromEnv());
-    return server;
-}
-const host = process.env.MCP_HOST ?? "0.0.0.0";
-const port = Number(process.env.MCP_PORT ?? "3333");
-const allowedHosts = (process.env.MCP_ALLOWED_HOSTS ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-const app = createMcpExpressApp({
-    host,
-    allowedHosts: allowedHosts.length ? allowedHosts : undefined,
-});
-// Parse both JSON and x-www-form-urlencoded bodies (Claude connector uses form encoding for /token)
-app.use(express.json({ limit: "2mb" }));
-app.use(express.urlencoded({ extended: false, limit: "2mb" }));
-const clientsById = new Map();
-const codes = new Map();
-const tokens = new Set();
-function issuerFrom(req) {
-    const proto = req.headers["x-forwarded-proto"] ?? req.protocol;
-    const hostHeader = req.headers["x-forwarded-host"] ?? req.get("host") ?? `127.0.0.1:${port}`;
-    return `${proto}://${hostHeader}`;
-}
-function requireBearer(req) {
+import { createPinpoleMcpServer } from "./lib/mcp-server.js";
+function parseBearer(req) {
     const h = req.get("authorization") ?? "";
     const m = h.match(/^Bearer\s+(.+)$/i);
-    if (!m)
-        return null;
-    return m[1];
+    return m?.[1]?.trim() || null;
 }
-app.get("/", (_req, res) => {
-    res.status(200).type("text/plain").send("pinpole MCP server\n\nPOST /mcp\nGET /healthz\n");
-});
-app.get("/.well-known/oauth-protected-resource", (req, res) => {
-    const issuer = issuerFrom(req);
-    res.json({
-        resource: `${issuer}/mcp`,
-        authorization_servers: [issuer],
-    });
-});
-app.get("/.well-known/oauth-authorization-server", (req, res) => {
-    const issuer = issuerFrom(req);
-    res.json({
-        issuer,
-        authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: `${issuer}/token`,
-        registration_endpoint: `${issuer}/register`,
-        response_types_supported: ["code"],
-        grant_types_supported: ["authorization_code"],
-        code_challenge_methods_supported: ["S256"],
-        token_endpoint_auth_methods_supported: ["none"],
-    });
-});
-app.post("/register", (req, res) => {
-    const body = (req.body ?? {});
-    const redirectUris = Array.isArray(body.redirect_uris)
-        ? body.redirect_uris.filter((u) => typeof u === "string")
-        : [];
-    const client_id = randomUUID();
-    const client = { client_id, redirect_uris: redirectUris };
-    clientsById.set(client_id, client);
-    res.json({
-        client_id,
-        token_endpoint_auth_method: "none",
-        redirect_uris: redirectUris,
-    });
-});
-app.get("/authorize", (req, res) => {
-    const q = req.query;
-    const client_id = String(q.client_id ?? "");
-    const redirect_uri = String(q.redirect_uri ?? "");
-    const state = typeof q.state === "string" ? q.state : undefined;
-    const scope = typeof q.scope === "string" ? q.scope : undefined;
-    const client = clientsById.get(client_id);
-    if (!client)
-        return res.status(400).send("unknown client_id");
-    if (!client.redirect_uris.includes(redirect_uri))
-        return res.status(400).send("invalid redirect_uri");
-    const code = randomUUID();
-    codes.set(code, { clientId: client_id, redirectUri: redirect_uri, scope });
-    const u = new URL(redirect_uri);
-    u.searchParams.set("code", code);
-    if (state)
-        u.searchParams.set("state", state);
-    return res.redirect(302, u.toString());
-});
-app.post("/token", (req, res) => {
-    const body = (req.body ?? {});
-    const grant_type = String(body.grant_type ?? "");
-    const code = String(body.code ?? "");
-    const client_id = String(body.client_id ?? "");
-    const redirect_uri = String(body.redirect_uri ?? "");
-    if (grant_type && grant_type !== "authorization_code") {
-        return res.status(400).json({ error: "unsupported_grant_type" });
+function pinpoleBaseUrl() {
+    return process.env.PINPOLE_BASE_URL?.trim() || "https://app.pinpole.cloud";
+}
+function buildMcpServer(client) {
+    return createPinpoleMcpServer(client);
+}
+async function authenticateRequest(req) {
+    const baseUrl = pinpoleBaseUrl();
+    const bearer = parseBearer(req);
+    if (!bearer)
+        return null;
+    const intro = await introspectToken(baseUrl, bearer);
+    if (intro.active) {
+        return clientFromBearer(baseUrl, bearer);
     }
-    const entry = codes.get(code);
-    if (!entry)
-        return res.status(400).json({ error: "invalid_grant", error_description: "unknown code" });
-    if (entry.clientId !== client_id)
-        return res.status(400).json({ error: "invalid_client" });
-    if (entry.redirectUri !== redirect_uri)
-        return res.status(400).json({ error: "invalid_grant", error_description: "redirect_uri mismatch" });
-    codes.delete(code);
-    const access_token = randomUUID();
-    tokens.add(access_token);
-    res.json({
-        access_token,
-        token_type: "Bearer",
-        expires_in: 3600,
-        scope: entry.scope ?? "",
-    });
-});
-// Streamable HTTP endpoint
-app.post("/mcp", async (req, res) => {
-    const token = requireBearer(req);
-    if (!token || !tokens.has(token)) {
-        return res.status(401).json({ error: "unauthorized" });
+    // Fallback: env token for single-tenant dev only
+    const envToken = process.env.PINPOLE_API_TOKEN?.trim();
+    if (envToken && bearer === envToken) {
+        return new PinpoleClient({ baseUrl, token: envToken });
     }
-    const server = buildServer();
-    const transport = new StreamableHTTPServerTransport({
-        sessionIdGenerator: undefined, // stateless: easiest for remote "connector" usage
-        enableJsonResponse: true, // no SSE required for our tools
+    return null;
+}
+function unauthorized(res) {
+    const issuer = pinpoleBaseUrl();
+    res.setHeader("WWW-Authenticate", `Bearer realm="pinpole-mcp", resource_metadata="${issuer}/.well-known/oauth-protected-resource"`);
+    res.status(401).json({ error: "unauthorized" });
+}
+/**
+ * Create an Express app serving POST /mcp with Pinpole backend token introspection.
+ * OAuth discovery is served by the Pinpole app (app.pinpole.cloud).
+ */
+export function createMcpApp(options = {}) {
+    const host = options.host ?? process.env.MCP_HOST ?? "0.0.0.0";
+    const allowedHosts = options.allowedHosts ??
+        (process.env.MCP_ALLOWED_HOSTS ?? "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+    const app = createMcpExpressApp({
+        host,
+        allowedHosts: allowedHosts.length ? allowedHosts : undefined,
     });
-    await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
-});
-// Some clients accidentally POST to the base URL. Make it behave like /mcp.
-app.post("/", async (req, res) => {
-    res.redirect(307, "/mcp");
-});
-// Optional health check
-app.get("/healthz", (_req, res) => res.status(200).send("ok"));
-app.listen(port, host, () => {
-    // eslint-disable-next-line no-console
-    console.log(`MCP HTTP server listening on http://${host}:${port}/mcp`);
-});
+    app.use(express.json({ limit: "2mb" }));
+    app.use(express.urlencoded({ extended: false, limit: "2mb" }));
+    app.get("/", (_req, res) => {
+        res
+            .status(200)
+            .type("text/plain")
+            .send("Pinpole MCP server\n\nPOST /mcp\nGET /healthz\n");
+    });
+    app.get("/healthz", (_req, res) => {
+        res.status(200).send("ok");
+    });
+    app.post("/mcp", async (req, res) => {
+        const started = Date.now();
+        const client = await authenticateRequest(req);
+        if (!client) {
+            unauthorized(res);
+            return;
+        }
+        const server = buildMcpServer(client);
+        const transport = new StreamableHTTPServerTransport({
+            sessionIdGenerator: undefined,
+            enableJsonResponse: true,
+        });
+        try {
+            await server.connect(transport);
+            await transport.handleRequest(req, res, req.body);
+            // eslint-disable-next-line no-console
+            console.log(JSON.stringify({ event: "mcp_request", ms: Date.now() - started, ok: true }));
+        }
+        catch (e) {
+            // eslint-disable-next-line no-console
+            console.error(JSON.stringify({
+                event: "mcp_request",
+                ms: Date.now() - started,
+                ok: false,
+                error: e instanceof Error ? e.message : String(e),
+            }));
+            if (!res.headersSent) {
+                res.status(500).json({ error: "internal_error" });
+            }
+        }
+    });
+    return app;
+}
+export function startMcpHttpServer() {
+    const port = Number(process.env.MCP_PORT ?? "3333");
+    const host = process.env.MCP_HOST ?? "0.0.0.0";
+    const app = createMcpApp({ host });
+    const server = app.listen(port, host, () => {
+        // eslint-disable-next-line no-console
+        console.log(`MCP HTTP server listening on http://${host}:${port}/mcp`);
+    });
+    const shutdown = (signal) => {
+        // eslint-disable-next-line no-console
+        console.log(`Received ${signal}, shutting down MCP HTTP server`);
+        server.close(() => process.exit(0));
+    };
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
+    process.on("SIGINT", () => shutdown("SIGINT"));
+    return server;
+}
+// Standalone entry when run directly
+const isMain = process.argv[1] &&
+    (process.argv[1].endsWith("http-server.js") || process.argv[1].endsWith("http-server.ts"));
+if (isMain) {
+    startMcpHttpServer();
+}

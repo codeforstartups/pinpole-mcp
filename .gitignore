@@ -1,0 +1,2 @@
+# local npm cache (e.g. npm config set cache ./npm-cache)
+npm-cache/

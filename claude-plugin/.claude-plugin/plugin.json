@@ -1,6 +1,6 @@
 {
   "name": "pinpole",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Design cloud architectures, run cost simulations, and draw them on the Pinpole canvas — straight from Claude Code.",
   "author": {
     "name": "Pinpole",
