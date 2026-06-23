@@ -71,7 +71,10 @@ export async function stdioRpc(calls) {
 export async function httpRpc(calls, baseUrl) {
   const url = `${baseUrl.replace(/\/+$/, "")}/mcp`;
   const token = process.env.PINPOLE_API_TOKEN?.trim();
-  const headers = { "Content-Type": "application/json" };
+  const headers = {
+    "Content-Type": "application/json",
+    Accept: "application/json, text/event-stream",
+  };
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const results = [];
@@ -92,29 +95,20 @@ export async function httpRpc(calls, baseUrl) {
 }
 
 export async function mcpCall(method, params = {}) {
-  const id = nextId++;
-  const call = { jsonrpc: "2.0", id, method, params };
+  const callId = nextId++;
+  const call = { jsonrpc: "2.0", id: callId, method, params };
   const httpBase = process.env.MCP_HTTP_URL?.trim();
-  const responses = httpBase
-    ? await httpRpc(
-        [
-          {
-            jsonrpc: "2.0",
-            id: 1,
-            method: "initialize",
-            params: {
-              protocolVersion: "2024-11-05",
-              capabilities: {},
-              clientInfo: { name: "mcp-rpc", version: "0" },
-            },
-          },
-          call,
-        ],
-        httpBase,
-      )
-    : await stdioRpc([call]);
+  if (httpBase) {
+    // Stateless HTTP: each POST is independent (no initialize handshake required).
+    const responses = await httpRpc([call], httpBase);
+    const match = responses.find((r) => r.id === callId);
+    if (!match) throw new Error(`No response for ${method}: ${JSON.stringify(responses)}`);
+    if (match.error) throw new Error(match.error.message ?? JSON.stringify(match.error));
+    return match.result;
+  }
 
-  const match = responses.find((r) => r.id === id);
+  const responses = await stdioRpc([call]);
+  const match = responses.find((r) => r.id === callId);
   if (!match) throw new Error(`No response for ${method}: ${JSON.stringify(responses)}`);
   if (match.error) throw new Error(match.error.message ?? JSON.stringify(match.error));
   return match.result;

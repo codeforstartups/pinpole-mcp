@@ -90,7 +90,7 @@ export class PinpoleClient {
      * (MCP App iframe) without loading the full Pinpole app or browser login.
      * Requires PINPOLE_API_TOKEN (or dev header).
      */
-    async createEmbedLink(projectId, workspaceId, teamId, ttlSeconds) {
+    async createEmbedLink(projectId, workspaceId, teamId, ttlSeconds, mode = "readonly") {
         return this.request("/api/embed/canvas-link", {
             method: "POST",
             body: {
@@ -98,6 +98,7 @@ export class PinpoleClient {
                 workspaceId,
                 ...(teamId ? { teamId } : {}),
                 ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
+                mode,
             },
         });
     }
@@ -350,6 +351,15 @@ export class PinpoleClient {
     }
     async listNotifications() {
         return this.request("/api/notifications");
+    }
+    async getTheme() {
+        return this.request("/api/settings/theme");
+    }
+    async setTheme(theme) {
+        return this.request("/api/settings/theme", {
+            method: "PUT",
+            body: { theme },
+        });
     }
     // --- Export ---------------------------------------------------------------
     async exportTerraformServer(graph) {

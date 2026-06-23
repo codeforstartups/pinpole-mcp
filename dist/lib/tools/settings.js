@@ -1,4 +1,7 @@
+import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
+import { getCanvasUiTheme, setCanvasUiTheme } from "../canvas-theme.js";
+import { CANVAS_TOOL_UI_META } from "../register-canvas-app.js";
 import { toFlatGraph } from "../graph.js";
 import { authErrorResult, requireCredentials, resolveClient } from "../tool-helpers.js";
 import { graphSchema } from "../schemas/common.js";
@@ -140,6 +143,58 @@ export function registerSettingsTools(server, clientOrFactory) {
                 return authErrorResult(creds.message);
             const out = await client.exportGifShare(body);
             return textAnd(out, out);
+        }
+        catch (e) {
+            return errText(e);
+        }
+    });
+    registerAppTool(server, "pinpole_toggle_theme", {
+        title: "Toggle Pinpole theme",
+        annotations: { destructiveHint: false },
+        description: "Toggle dark/light theme for the Pinpole MCP canvas in chat. " +
+            "Pass theme to set explicitly instead of toggling.",
+        _meta: CANVAS_TOOL_UI_META,
+        inputSchema: {
+            theme: z.enum(["light", "dark"]).optional(),
+        },
+    }, async ({ theme }) => {
+        try {
+            const client = getClient();
+            const creds = requireCredentials(client);
+            let previous = getCanvasUiTheme();
+            if (creds.ok) {
+                try {
+                    const remote = await client.getTheme();
+                    if (remote.theme === "light" || remote.theme === "dark") {
+                        previous = remote.theme;
+                        setCanvasUiTheme(previous);
+                    }
+                }
+                catch {
+                    // best-effort: use in-memory MCP canvas theme
+                }
+            }
+            const next = theme ?? (previous === "light" ? "dark" : "light");
+            setCanvasUiTheme(next);
+            if (creds.ok) {
+                try {
+                    await client.setTheme(next);
+                }
+                catch {
+                    // MCP canvas theme still updates in chat
+                }
+            }
+            const toggled = !theme && next !== previous;
+            const payload = { theme: next, previous, toggled };
+            return {
+                content: [
+                    {
+                        type: "text",
+                        text: `Pinpole theme ${toggled ? "toggled" : "set"} to ${next}.`,
+                    },
+                ],
+                structuredContent: payload,
+            };
         }
         catch (e) {
             return errText(e);

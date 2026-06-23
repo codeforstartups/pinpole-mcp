@@ -154,7 +154,8 @@ export class PinpoleClient {
     workspaceId: string,
     teamId?: string,
     ttlSeconds?: number,
-  ): Promise<{ url: string; expiresAt: number }> {
+    mode: "readonly" | "simulate" = "readonly",
+  ): Promise<{ url: string; expiresAt: number; mode?: string }> {
     return this.request("/api/embed/canvas-link", {
       method: "POST",
       body: {
@@ -162,6 +163,7 @@ export class PinpoleClient {
         workspaceId,
         ...(teamId ? { teamId } : {}),
         ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
+        mode,
       },
     });
   }
@@ -512,6 +514,17 @@ export class PinpoleClient {
 
   async listNotifications() {
     return this.request<unknown>("/api/notifications");
+  }
+
+  async getTheme(): Promise<{ theme: "light" | "dark" | null }> {
+    return this.request<{ theme: "light" | "dark" | null }>("/api/settings/theme");
+  }
+
+  async setTheme(theme: "light" | "dark"): Promise<{ theme: "light" | "dark"; updated: boolean }> {
+    return this.request<{ theme: "light" | "dark"; updated: boolean }>("/api/settings/theme", {
+      method: "PUT",
+      body: { theme },
+    });
   }
 
   // --- Export ---------------------------------------------------------------

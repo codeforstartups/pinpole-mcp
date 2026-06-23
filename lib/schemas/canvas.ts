@@ -70,6 +70,7 @@ export type CanvasResultPayload = Record<string, unknown> & {
   workspaceId: string;
   title?: string;
   architecture?: CanvasArchitecture;
+  iconBaseUrl?: string;
   embedUrl?: string;
   embedExpiresAt?: number;
   openInCursor: CanvasOpenHints;
@@ -130,6 +131,7 @@ export async function canvasResult(
   const hints = canvasOpenHints(viewUrl, Boolean(embedUrl));
   const workspaceArch = await fetchWorkspaceArchitecture(client, projectId, workspaceId, teamId);
   const architecture = workspaceArch?.architecture ?? { nodes: [], edges: [] };
+  const iconBaseUrl = `${client.baseUrl.replace(/\/+$/, "")}/api/awsicon`;
   const payload: CanvasResultPayload = {
     ...structured,
     canvasUrl,
@@ -137,6 +139,7 @@ export async function canvasResult(
     workspaceId,
     ...(workspaceArch?.title ? { title: workspaceArch.title } : {}),
     architecture,
+    iconBaseUrl,
     ...(embedUrl ? { embedUrl, embedExpiresAt } : {}),
     openInCursor: hints,
     message: summary ?? `Pinpole canvas ready: ${viewUrl}`,
