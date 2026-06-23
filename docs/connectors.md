@@ -79,6 +79,30 @@ env = { PINPOLE_API_TOKEN = "pp_live_…", PINPOLE_BASE_URL = "https://app.pinpo
 
 ---
 
+## Claude Desktop (custom connector)
+
+1. Open **Claude → Settings → Connectors → Add custom connector**
+2. Fill in:
+
+| Field | Value |
+|-------|-------|
+| Name | `Pinpole` |
+| Remote MCP server URL | `https://app.pinpole.cloud/mcp` |
+| OAuth Client ID | *(leave blank)* |
+| OAuth Client Secret | *(leave blank)* |
+
+3. Click **Add** → sign in to Pinpole in the browser → approve access
+4. In chat, ask Claude to use Pinpole tools (e.g. `pinpole_build_architecture`)
+
+OAuth discovery: `https://app.pinpole.cloud/.well-known/oauth-authorization-server`  
+Protected resource: `https://app.pinpole.cloud/.well-known/oauth-protected-resource/mcp`
+
+**Alternative (stdio, full 66 tools):** Claude → **Settings → Developer → Edit Config** and add the same `mcpServers.pinpole` block as Cursor (requires `pp_live_…` token).
+
+Post-deploy smoke test (from cloud-labs repo): `node scripts/verify-mcp-oauth.mjs https://app.pinpole.cloud`
+
+---
+
 ## Claude.ai / Cowork (remote HTTP + OAuth)
 
 | Field | Value |

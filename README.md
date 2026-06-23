@@ -54,13 +54,15 @@ env = { PINPOLE_API_TOKEN = "pp_live_…", PINPOLE_BASE_URL = "https://app.pinpo
 
 ---
 
-## Remote connector (Claude.ai, Bolt)
+## Remote connector (Claude Desktop, Claude.ai, Bolt)
 
 | Field | Value |
 |-------|-------|
 | URL | `https://app.pinpole.cloud/mcp` |
 | Transport | HTTP |
 | Auth | OAuth (Claude) or API key `pp_live_…` (Bolt) |
+
+**Claude Desktop:** Settings → Connectors → Add custom connector → URL above (leave OAuth Client ID/Secret blank). See [docs/connectors.md](docs/connectors.md).
 
 OAuth discovery: `https://app.pinpole.cloud/.well-known/oauth-authorization-server`
 
