@@ -1,0 +1,12 @@
+{
+  "name": "pinpole",
+  "version": "0.3.0",
+  "description": "Design cloud architectures, run cost simulations, and draw on the Pinpole canvas from Cursor.",
+  "author": {
+    "name": "Pinpole",
+    "url": "https://pinpole.cloud"
+  },
+  "homepage": "https://pinpole.cloud/docs/mcp",
+  "license": "MIT",
+  "keywords": ["mcp", "cloud-architecture", "aws", "diagram", "cost"]
+}

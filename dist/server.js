@@ -1,7 +1,6 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { PinpoleClient } from "./lib/client.js";
-import { registerPinpoleTools } from "./lib/tools.js";
+import { createPinpoleMcpServer } from "./lib/mcp-server.js";
 /**
  * Pinpole MCP server (stdio transport) for Cursor, Claude Code, and Codex.
  *
@@ -12,8 +11,7 @@ import { registerPinpoleTools } from "./lib/tools.js";
  */
 async function main() {
     const client = PinpoleClient.fromEnv();
-    const server = new McpServer({ name: "pinpole", version: "0.2.0" }, { capabilities: { tools: {} } });
-    registerPinpoleTools(server, client);
+    const server = createPinpoleMcpServer(client);
     const transport = new StdioServerTransport();
     await server.connect(transport);
 }

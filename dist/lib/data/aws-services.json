@@ -1,0 +1,619 @@
+{
+    "services": [
+        {
+            "serviceId": "agentcore-gateway",
+            "serviceName": "AgentCore Gateway",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "agentcore-identity",
+            "serviceName": "AgentCore Identity",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "agentcore-memory",
+            "serviceName": "AgentCore Memory",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "agentcore-observability",
+            "serviceName": "AgentCore Observability",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "agentcore-policy",
+            "serviceName": "AgentCore Policy",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "agentcore-runtime",
+            "serviceName": "AgentCore Runtime",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "aurora",
+            "serviceName": "Amazon Aurora",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "bedrock",
+            "serviceName": "Amazon Bedrock",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "deequ",
+            "serviceName": "Amazon Deequ",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "detective",
+            "serviceName": "Amazon Detective",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "documentdb",
+            "serviceName": "Amazon DocumentDB (with MongoDB compatibility)",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "ec2",
+            "serviceName": "Amazon EC2",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "ec2-auto-scaling",
+            "serviceName": "Amazon EC2 Auto Scaling",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "ec2-image-builder",
+            "serviceName": "Amazon EC2 Image Builder",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "elastic-container-registry",
+            "serviceName": "Amazon ECR",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "ecs",
+            "serviceName": "Amazon ECS",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "eks",
+            "serviceName": "Amazon EKS",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "ebs",
+            "serviceName": "Amazon Elastic Block Store",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "efs",
+            "serviceName": "Amazon Elastic File System",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "file-cache",
+            "serviceName": "Amazon File Cache",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "fsx-for-lustre",
+            "serviceName": "Amazon FSx for Lustre",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "fsx-for-netapp",
+            "serviceName": "Amazon FSx for NetApp ONTAP",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "fsx-for-openzfs",
+            "serviceName": "Amazon FSx for OpenZFS",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "fsx-for-windows",
+            "serviceName": "Amazon FSx for Windows File Server",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "guardduty",
+            "serviceName": "Amazon GuardDuty",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "inspector",
+            "serviceName": "Amazon Inspector",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "keyspaces",
+            "serviceName": "Amazon Keyspaces (for Apache Cassandra)",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "lightsail",
+            "serviceName": "Amazon Lightsail",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "linux-2023",
+            "serviceName": "Amazon Linux 2023",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "macie",
+            "serviceName": "Amazon Macie",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "managed-grafana",
+            "serviceName": "Amazon Managed Grafana",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "managed-service-for-apache-flink",
+            "serviceName": "Amazon Managed Service for Apache Flink",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "managed-service-for-prometheus",
+            "serviceName": "Amazon Managed Service for Prometheus",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "managed-workflows-for-apache-airflow",
+            "serviceName": "Amazon Managed Workflows for Apache Airflow",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "memorydb",
+            "serviceName": "Amazon MemoryDB",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "neptune",
+            "serviceName": "Amazon Neptune",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "opensearch-serverless",
+            "serviceName": "Amazon OpenSearch Serverless",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "opensearch-service",
+            "serviceName": "Amazon OpenSearch Service",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "q-developer",
+            "serviceName": "Amazon Q Developer",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "qldb",
+            "serviceName": "Amazon QLDB",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "rds",
+            "serviceName": "Amazon RDS",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "rds-for-db2",
+            "serviceName": "Amazon RDS for Db2",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "rds-on-vmware",
+            "serviceName": "Amazon RDS on VMware",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "security-lake",
+            "serviceName": "Amazon Security Lake",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "timestream",
+            "serviceName": "Amazon Timestream",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "verified-permissions",
+            "serviceName": "Amazon Verified Permissions",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "vpc",
+            "serviceName": "Amazon VPC",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "vpc-lattice",
+            "serviceName": "Amazon VPC Lattice",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "api-gateway",
+            "serviceName": "API Gateway",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "appsync",
+            "serviceName": "AppSync",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "amplify",
+            "serviceName": "AWS Amplify",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "app-mesh",
+            "serviceName": "AWS App Mesh",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "app-runner",
+            "serviceName": "AWS App Runner",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "app2container",
+            "serviceName": "AWS App2Container",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "artifact",
+            "serviceName": "AWS Artifact",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "audit-manager",
+            "serviceName": "AWS Audit Manager",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "auto-scaling",
+            "serviceName": "AWS Auto Scaling",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "backup",
+            "serviceName": "AWS Backup",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "batch",
+            "serviceName": "AWS Batch",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "certificate-manager",
+            "serviceName": "AWS Certificate Manager",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "cloud-map",
+            "serviceName": "AWS Cloud Map",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "cloudformation",
+            "serviceName": "AWS CloudFormation",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "cloudhsm",
+            "serviceName": "AWS CloudHSM",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "cloudtrail",
+            "serviceName": "AWS CloudTrail",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "compute-optimizer",
+            "serviceName": "AWS Compute Optimizer",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "config",
+            "serviceName": "AWS Config",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "console-mobile-app",
+            "serviceName": "AWS Console Mobile Application",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "control-tower",
+            "serviceName": "AWS Control Tower",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "direct-connect",
+            "serviceName": "AWS Direct Connect",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "directory-service",
+            "serviceName": "AWS Directory Service",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "adot",
+            "serviceName": "AWS Distro for OpenTelemetry",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "elastic-beanstalk",
+            "serviceName": "AWS Elastic Beanstalk",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "elastic-disaster-recovery",
+            "serviceName": "AWS Elastic Disaster Recovery",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "mediaconvert",
+            "serviceName": "AWS Elemental MediaConvert",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "medialive",
+            "serviceName": "AWS Elemental MediaLive",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "mediapackage",
+            "serviceName": "AWS Elemental MediaPackage",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "fargate",
+            "serviceName": "AWS Fargate",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "firewall-manager",
+            "serviceName": "AWS Firewall Manager",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "global-accelerator",
+            "serviceName": "AWS Global Accelerator",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "glue",
+            "serviceName": "AWS Glue",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "health",
+            "serviceName": "AWS Health",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "iam",
+            "serviceName": "AWS IAM",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "lambda",
+            "serviceName": "AWS Lambda",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "launch-wizard",
+            "serviceName": "AWS Launch Wizard",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "license-manager",
+            "serviceName": "AWS License Manager",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "organizations",
+            "serviceName": "AWS Organizations",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "outposts",
+            "serviceName": "AWS Outposts",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "private-5g",
+            "serviceName": "AWS Private 5G",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "privatelink",
+            "serviceName": "AWS PrivateLink",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "proton",
+            "serviceName": "AWS Proton",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "serverless-application-repository",
+            "serviceName": "AWS Serverless Application Repository",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "service-catalog",
+            "serviceName": "AWS Service Catalog",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "site-to-site-vpn",
+            "serviceName": "AWS Site-to-Site VPN",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "storage-gateway",
+            "serviceName": "AWS Storage Gateway",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "systems-manager",
+            "serviceName": "AWS Systems Manager",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "transit-gateway",
+            "serviceName": "AWS Transit Gateway",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "trusted-advisor",
+            "serviceName": "AWS Trusted Advisor",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "user-notifications",
+            "serviceName": "AWS User Notifications",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "verified-access",
+            "serviceName": "AWS Verified Access",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "waf",
+            "serviceName": "AWS WAF",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "wavelength",
+            "serviceName": "AWS Wavelength",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "well-architected",
+            "serviceName": "AWS Well-Architected Tool",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "bedrock-guardrails",
+            "serviceName": "Bedrock Guardrails",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "bedrock-knowledge-base",
+            "serviceName": "Bedrock Knowledge Base",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "bedrock-catalog",
+            "serviceName": "bedrock-catalog",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "cloudfront",
+            "serviceName": "CloudFront",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "cloudwatch",
+            "serviceName": "CloudWatch",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "cognito",
+            "serviceName": "Cognito",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "dynamodb",
+            "serviceName": "DynamoDB",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "elastic-load-balancing",
+            "serviceName": "Elastic Load Balancing",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "elasticache",
+            "serviceName": "ElastiCache",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "eventbridge",
+            "serviceName": "EventBridge",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "eventbridge-pipes",
+            "serviceName": "EventBridge Pipes",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "integrated-private-wireless",
+            "serviceName": "Integrated Private Wireless on AWS",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "kinesis",
+            "serviceName": "Kinesis Data Streams",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "opsworks",
+            "serviceName": "OpsWorks",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "red-hat-openshift",
+            "serviceName": "Red Hat OpenShift Service on AWS",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "route-53",
+            "serviceName": "Route 53",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "s3",
+            "serviceName": "S3",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "sns",
+            "serviceName": "SNS",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "sqs",
+            "serviceName": "SQS",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "stepfunctions",
+            "serviceName": "Step Functions",
+            "provider": "aws"
+        },
+        {
+            "serviceId": "vmware-cloud",
+            "serviceName": "VMware Cloud on AWS",
+            "provider": "aws"
+        }
+    ]
+}

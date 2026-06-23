@@ -1,6 +1,6 @@
 {
   "name": "@pinpole/mcp",
-  "version": "0.2.1",
+  "version": "0.3.2",
   "description": "Pinpole MCP server — design cloud architectures, run cost simulations, and draw on the Pinpole canvas from Claude Code, Cursor, and Codex.",
   "license": "MIT",
   "type": "module",
@@ -25,21 +25,32 @@
   "bin": {
     "pinpole-mcp": "bin/pinpole-mcp.mjs"
   },
+  "exports": {
+    ".": "./dist/server.js",
+    "./http": "./dist/http-server.js"
+  },
   "files": [
     "dist",
     "bin",
-    "README.md"
+    "README.md",
+    "docs"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/build-mcp-apps.mjs",
     "start": "node dist/server.js",
     "start:http": "node dist/http-server.js",
+    "test": "npm run build && node scripts/smoke-test.mjs",
+    "test:tools": "node scripts/tools-list.mjs",
+    "test:integration": "node scripts/integration-local.mjs",
+    "test:parity": "node scripts/parity-check.mjs",
+    "test:e2e": "node scripts/e2e-http.mjs",
     "prepublishOnly": "npm run build"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.7.4",
     "@modelcontextprotocol/sdk": "^1.27.1",
     "express": "^5.0.0",
     "nanoid": "^5.1.7",
@@ -48,6 +59,7 @@
   "devDependencies": {
     "@types/express": "^5.0.0",
     "@types/node": "^22.0.0",
+    "esbuild": "^0.25.12",
     "typescript": "^5.6.0"
   }
 }
