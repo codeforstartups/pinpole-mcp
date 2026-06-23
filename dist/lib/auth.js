@@ -13,8 +13,9 @@ export async function introspectToken(baseUrl, token) {
             body: JSON.stringify({ token }),
         });
     }
-    catch (e) {
-        throw new Error(`Token introspection failed: ${e instanceof Error ? e.message : String(e)}`);
+    catch {
+        // Local dev: Pinpole app may be down — caller falls back to env token.
+        return { active: false };
     }
     if (!res.ok) {
         return { active: false };

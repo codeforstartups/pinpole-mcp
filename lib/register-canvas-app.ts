@@ -18,9 +18,11 @@ export const CANVAS_TOOL_UI_META = {
   [RESOURCE_URI_META_KEY]: PINPOLE_CANVAS_UI_URI,
 } as const;
 
-/** Fetch fallback only — primary render uses structuredContent.architecture (no nested iframe). */
+/** Embed iframe (frameDomains) + API fetch fallback (connectDomains). */
 const CANVAS_APP_CSP = {
   connectDomains: ["http://localhost:3000", "https://app.pinpole.cloud"],
+  frameDomains: ["http://localhost:3000", "https://app.pinpole.cloud"],
+  resourceDomains: ["http://localhost:3000", "https://app.pinpole.cloud"],
 };
 
 function loadCanvasAppHtml(): string {

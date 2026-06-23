@@ -6,7 +6,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import type { Request, Response } from "express";
 import express from "express";
 
-import { clientFromBearer, introspectToken } from "./lib/auth.js";
+import { introspectToken } from "./lib/auth.js";
 import { PinpoleClient } from "./lib/client.js";
 import { createPinpoleMcpServer } from "./lib/mcp-server.js";
 
@@ -33,17 +33,24 @@ function buildMcpServer(client: PinpoleClient) {
 async function authenticateRequest(req: Request): Promise<PinpoleClient | null> {
   const baseUrl = pinpoleBaseUrl();
   const bearer = parseBearer(req);
-  if (!bearer) return null;
+  const devUserId = process.env.PINPOLE_DEV_USER_ID?.trim();
 
-  const intro = await introspectToken(baseUrl, bearer);
-  if (intro.active) {
-    return clientFromBearer(baseUrl, bearer);
+  // Local dev: env token matches Bearer (skip introspection when app is offline).
+  const envToken = process.env.PINPOLE_API_TOKEN?.trim();
+  if (bearer && envToken && bearer === envToken) {
+    return new PinpoleClient({ baseUrl, token: envToken, devUserId });
   }
 
-  // Fallback: env token for single-tenant dev only
-  const envToken = process.env.PINPOLE_API_TOKEN?.trim();
-  if (envToken && bearer === envToken) {
-    return new PinpoleClient({ baseUrl, token: envToken });
+  if (bearer) {
+    const intro = await introspectToken(baseUrl, bearer);
+    if (intro.active) {
+      return new PinpoleClient({ baseUrl, token: bearer, devUserId });
+    }
+  }
+
+  // Local dev: no Bearer but PINPOLE_DEV_USER_ID set on the HTTP server process.
+  if (devUserId) {
+    return new PinpoleClient({ baseUrl, devUserId });
   }
 
   return null;

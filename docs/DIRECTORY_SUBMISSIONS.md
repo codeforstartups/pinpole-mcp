@@ -5,8 +5,11 @@ Complete these steps before submitting Pinpole MCP to external directories.
 ## Pre-flight
 
 - [ ] `npm test` passes (stdio smoke test)
+- [ ] `node scripts/verify-mcp-oauth.mjs https://app.pinpole.cloud` passes (cloud-labs)
 - [ ] MCP HTTP `/healthz` returns ok in production
-- [ ] `POST /api/mcp/introspect` validates `pp_live_…` tokens
+- [ ] `POST /api/mcp/introspect` validates `pp_live_…` and `ppmcp_at_…` tokens
+- [ ] `/.well-known/oauth-authorization-server` returns JSON (not login redirect)
+- [ ] `POST https://app.pinpole.cloud/mcp` returns `401` (not 307/404)
 - [ ] Claude custom connector: Settings → Connectors → `https://app.pinpole.cloud/mcp`
 - [ ] Bolt custom connector: API key = `pp_live_…`
 - [ ] Privacy policy at https://pinpole.cloud/privacy
