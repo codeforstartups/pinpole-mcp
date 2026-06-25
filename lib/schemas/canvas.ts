@@ -77,7 +77,7 @@ export type CanvasResultPayload = Record<string, unknown> & {
   message: string;
 };
 
-async function fetchWorkspaceArchitecture(
+export async function fetchWorkspaceArchitecture(
   client: PinpoleClient,
   projectId: string,
   workspaceId: string,

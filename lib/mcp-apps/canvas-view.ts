@@ -4,6 +4,17 @@
  */
 import { App } from "@modelcontextprotocol/ext-apps/app-with-deps";
 import { iconUrl } from "./service-icons.js";
+import {
+  InlineSimulation,
+  createSimulationSidebarUi,
+  sparklineSvg,
+  type NodeLiveDisplay,
+  type LiveTraffic,
+  type SimNodeBaseline,
+  type TrafficPattern,
+  type PersistedSimSession,
+  type SimTickState,
+} from "./inline-simulation.js";
 
 type ArchNode = {
   id: string;
@@ -19,20 +30,355 @@ type ArchEdge = { id: string; source: string; target: string; label?: string };
 type Architecture = { nodes: ArchNode[]; edges: ArchEdge[] };
 
 type CanvasPayload = {
+  projectId?: string;
+  workspaceId?: string;
   embedUrl?: string;
   iconBaseUrl?: string;
+  apiBaseUrl?: string;
   message?: string;
   title?: string;
   architecture?: Architecture;
+  capabilities?: string[];
+  openInCursor?: { browserNavigateUrl?: string };
+  defaultTraffic?: { rps: number; durationSeconds: number; pattern?: string };
   theme?: Theme;
+};
+
+type SimNodeResult = {
+  nodeId: string;
+  serviceName?: string;
+  inputRate?: number;
+  latencyP50?: number;
+  loadPercent?: number;
+  throttled?: boolean;
+  estimatedCost?: number;
+};
+
+type SimResultBody = {
+  totalThroughput?: number;
+  totalEstimatedCost?: number;
+  successRate?: number;
+  totalLatencyP50?: number;
+  totalLatencyP95?: number;
+  nodeResults?: SimNodeResult[];
+  alerts?: unknown[];
 };
 
 type Bounds = { x: number; y: number; w: number; h: number };
 type World = { w: number; h: number };
 type View = { panX: number; panY: number; zoom: number };
 
+let inlineSim: InlineSimulation | null = null;
+let sidebarUi: ReturnType<typeof createSimulationSidebarUi> | null = null;
+let liveNodeMetrics = new Map<string, NodeLiveDisplay>();
+let lastCanvasPayload: CanvasPayload | null = null;
+let toolResultReceived = false;
+
+const CANVAS_STORAGE_PREFIX = "pinpole-canvas-payload";
+const SIM_SESSION_PREFIX = "pinpole-sim-session";
+const SIM_SESSION_TTL_MS = 30 * 60 * 1000;
+
+function canvasStorageKey(payload: CanvasPayload): string {
+  if (payload.projectId && payload.workspaceId) {
+    return `${CANVAS_STORAGE_PREFIX}:${payload.projectId}:${payload.workspaceId}`;
+  }
+  return CANVAS_STORAGE_PREFIX;
+}
+
+function persistCanvasPayload(payload: CanvasPayload) {
+  try {
+    const key = canvasStorageKey(payload);
+    sessionStorage.setItem(key, JSON.stringify(payload));
+    sessionStorage.setItem(`${CANVAS_STORAGE_PREFIX}:last`, key);
+  } catch {
+    // sessionStorage may be unavailable or full
+  }
+}
+
+function simSessionKey(payload: CanvasPayload): string {
+  return `${SIM_SESSION_PREFIX}:${payload.projectId ?? "default"}:${payload.workspaceId ?? "default"}`;
+}
+
+function persistSimSession(payload: CanvasPayload) {
+  if (!inlineSim) return;
+  const session = inlineSim.serialize();
+  if (!session) {
+    try {
+      sessionStorage.removeItem(simSessionKey(payload));
+    } catch {
+      // ignore
+    }
+    return;
+  }
+  try {
+    sessionStorage.setItem(
+      simSessionKey(payload),
+      JSON.stringify({ ...session, updatedAt: Date.now() }),
+    );
+  } catch {
+    // ignore
+  }
+}
+
+function clearSimSession(payload: CanvasPayload) {
+  try {
+    sessionStorage.removeItem(simSessionKey(payload));
+  } catch {
+    // ignore
+  }
+}
+
+async function requestSimRecommendations() {
+  if (!lastRendered || !inlineSim) return;
+  const graph = toFlatGraph(lastRendered.arch);
+  const traffic = inlineSim.getTraffic();
+  const toolResult = await app.callServerTool({
+    name: "pinpole_simulation_recommendations",
+    arguments: {
+      graph,
+      trafficConfig: {
+        rps: traffic.baseRps,
+        durationSeconds: 60,
+        pattern: traffic.pattern,
+      },
+      currentRps: traffic.baseRps,
+    },
+  });
+  const panel = document.getElementById("sim-ai-result");
+  if (!panel) return;
+  panel.style.display = "block";
+  if (toolResult.isError) {
+    panel.textContent = toolResult.content?.find((c) => c.type === "text")?.text ?? "Recommendations failed";
+    return;
+  }
+  const structured = (toolResult.structuredContent ?? {}) as { recommendations?: Array<{ title?: string; description?: string }> };
+  const recs = structured.recommendations ?? [];
+  panel.innerHTML =
+    recs.length === 0
+      ? "No recommendations for this architecture right now."
+      : recs
+          .slice(0, 3)
+          .map((r) => `<div class="sim-ai-item"><strong>${r.title ?? "Tip"}</strong><br/>${r.description ?? ""}</div>`)
+          .join("");
+}
+
+function tryRestoreSimSession(payload: CanvasPayload) {
+  try {
+    const raw = sessionStorage.getItem(simSessionKey(payload));
+    if (!raw) return;
+    const stored = JSON.parse(raw) as PersistedSimSession & { updatedAt: number };
+    if (Date.now() - stored.updatedAt > SIM_SESSION_TTL_MS) {
+      clearSimSession(payload);
+      return;
+    }
+    ensureSimulateEngine();
+    if (stored.sidebarOpen) showSimSidebar();
+    if (stored.running) {
+      inlineSim?.restore(stored);
+      // #region agent log
+      fetch("http://127.0.0.1:7917/ingest/a52db9ce-0329-413f-92e4-cbf6ffc3b0e4", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "d34ffa" },
+        body: JSON.stringify({
+          sessionId: "d34ffa",
+          runId: "persist-fix-2",
+          hypothesisId: "H16",
+          location: "canvas-view.ts:tryRestoreSimSession",
+          message: "resumed running simulation from sessionStorage",
+          data: {
+            elapsedSec: stored.elapsedSec,
+            paused: stored.paused,
+            nodeBaselines: stored.baselines.length,
+          },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+      // #endregion
+    } else {
+      inlineSim?.setTraffic(stored.traffic);
+    }
+  } catch {
+    // ignore corrupt session
+  }
+}
+
+function hideSimSidebar() {
+  const sidebar = document.getElementById("sim-sidebar");
+  const shell = document.getElementById("app-shell");
+  if (sidebar) sidebar.style.display = "none";
+  if (shell) shell.classList.remove("sidebar-open");
+}
+
+function showSimSidebar() {
+  const sidebar = document.getElementById("sim-sidebar");
+  const shell = document.getElementById("app-shell");
+  if (sidebar) sidebar.style.display = "flex";
+  if (shell) shell.classList.add("sidebar-open");
+  void app.sendSizeChanged({ height: 560 });
+}
+
+function restoreCanvasPayload(): CanvasPayload | null {
+  try {
+    const lastKey = sessionStorage.getItem(`${CANVAS_STORAGE_PREFIX}:last`);
+    if (!lastKey) return null;
+    const raw = sessionStorage.getItem(lastKey);
+    if (!raw) return null;
+    return JSON.parse(raw) as CanvasPayload;
+  } catch {
+    return null;
+  }
+}
+
+function ensureSimulateEngine() {
+  if (inlineSim && sidebarUi) return;
+  let controlUpdater: ((state: SimTickState) => void) | null = null;
+  let nodeListUpdater: ((metrics: Map<string, NodeLiveDisplay>) => void) | null = null;
+  const sim = new InlineSimulation({
+    getGraph: () => {
+      if (!lastRendered) return { nodes: [], edges: [] };
+      return toFlatGraph(lastRendered.arch);
+    },
+    fetchBaseline: fetchSimBaseline,
+    onNodeMetrics: (metrics) => {
+      liveNodeMetrics = metrics;
+      nodeListUpdater?.(metrics);
+      if (lastRendered) renderArchitecture(lastRendered.arch, lastRendered.title, lastHostTheme, true);
+    },
+    onState: (state) => {
+      controlUpdater?.(state);
+      if (lastCanvasPayload) persistSimSession(lastCanvasPayload);
+      const sidebarOpen = document.getElementById("sim-sidebar")?.style.display === "flex";
+      void app.sendSizeChanged({ height: sidebarOpen ? (state.running ? 560 : 520) : 480 });
+    },
+  });
+  inlineSim = sim;
+  sidebarUi = createSimulationSidebarUi(sim, {
+    onLayoutChange: (open) => {
+      const shell = document.getElementById("app-shell");
+      if (shell) shell.classList.toggle("sidebar-open", open);
+      void app.sendSizeChanged({ height: open ? 560 : 480 });
+      requestAnimationFrame(() => {
+        if (lastRendered) scheduleFitToContent();
+      });
+      if (!open && lastCanvasPayload) clearSimSession(lastCanvasPayload);
+    },
+    onSessionChange: () => {
+      if (lastCanvasPayload) persistSimSession(lastCanvasPayload);
+    },
+    onRecommendations: requestSimRecommendations,
+  });
+  controlUpdater = sidebarUi.updateControls;
+  nodeListUpdater = sidebarUi.renderNodeList;
+}
+
+function toFlatGraph(arch: Architecture) {
+  return {
+    nodes: (arch.nodes ?? [])
+      .filter((n) => n.type !== "containerNode")
+      .map((n) => ({
+        id: n.id,
+        serviceType: n.data?.serviceType ?? "lambda",
+        label: n.data?.label ?? n.id,
+        config: n.data?.config,
+        position: n.position,
+      })),
+    edges: (arch.edges ?? []).map((e) => ({
+      id: e.id,
+      source: e.source,
+      target: e.target,
+      label: e.label,
+    })),
+  };
+}
+
+async function fetchSimBaseline(graph: ReturnType<typeof toFlatGraph>, traffic: LiveTraffic): Promise<SimNodeBaseline[]> {
+  const hostCaps = app.getHostCapabilities();
+  if (!hostCaps?.serverTools) {
+    throw new Error("Inline simulation requires MCP server tools in Cursor.");
+  }
+
+  const toolResult = await app.callServerTool({
+    name: "pinpole_simulate_cost",
+    arguments: {
+      graph,
+      traffic: {
+        rps: traffic.baseRps,
+        durationSeconds: 60,
+        pattern: traffic.pattern,
+      },
+    },
+  });
+
+  if (toolResult.isError) {
+    throw new Error(toolResult.content?.find((c) => c.type === "text")?.text ?? "Simulation failed");
+  }
+
+  const structured = (toolResult.structuredContent ?? {}) as { result?: SimResultBody };
+  const simBody = structured.result ?? (structured as unknown as SimResultBody);
+  const nodes = simBody.nodeResults ?? [];
+
+  // #region agent log
+  fetch("http://127.0.0.1:7917/ingest/a52db9ce-0329-413f-92e4-cbf6ffc3b0e4", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "d34ffa" },
+    body: JSON.stringify({
+      sessionId: "d34ffa",
+      runId: "post-fix-5",
+      hypothesisId: "H11",
+      location: "canvas-view.ts:fetchSimBaseline",
+      message: "simulation baseline fetched",
+      data: { nodeCount: nodes.length, baseRps: traffic.baseRps },
+      timestamp: Date.now(),
+    }),
+  }).catch(() => {});
+  // #endregion
+
+  return nodes.map((n) => ({
+    nodeId: n.nodeId,
+    serviceName: n.serviceName ?? n.nodeId,
+    inputRate: n.inputRate ?? 0,
+    latencyP50: n.latencyP50 ?? 0,
+    loadPercent: n.loadPercent ?? 0,
+    throttled: n.throttled ?? false,
+    estimatedCost: n.estimatedCost ?? 0,
+  }));
+}
+
+function setupSimulateMode(payload: CanvasPayload) {
+  const fab = document.getElementById("simulate-fab");
+  ensureSimulateEngine();
+  hideSimSidebar();
+  if (fab) fab.style.display = "flex";
+
+  const defaultRps = payload.defaultTraffic?.rps ?? 1000;
+  const defaultPattern = (payload.defaultTraffic?.pattern ?? "constant") as TrafficPattern;
+  inlineSim?.setTraffic({
+    baseRps: defaultRps,
+    pattern: defaultPattern,
+    trafficInputMode: "rps",
+    periodTotalRequests: defaultRps * 2_592_000,
+  });
+  tryRestoreSimSession(payload);
+  void app.sendSizeChanged({ height: 480 });
+}
+
+function hideSimulateMode() {
+  const fab = document.getElementById("simulate-fab");
+  const pauseFab = document.getElementById("sim-pause-fab");
+  const sidebar = document.getElementById("sim-sidebar");
+  const toast = document.getElementById("sim-toast");
+  if (fab) fab.style.display = "none";
+  if (pauseFab) pauseFab.style.display = "none";
+  if (sidebar) sidebar.style.display = "none";
+  if (toast) toast.style.display = "none";
+  inlineSim?.stop();
+  liveNodeMetrics = new Map();
+  if (lastRendered) renderArchitecture(lastRendered.arch, lastRendered.title, lastHostTheme, true);
+}
+
 const NODE_W = 200;
 const NODE_H = 72;
+const NODE_H_SIM = 96;
 const ICON_SIZE = 32;
 const ICON_X = 10;
 const TEXT_X = ICON_X + ICON_SIZE + 8;
@@ -256,7 +602,8 @@ function setupViewportControls() {
 
   viewport.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
-    if ((e.target as HTMLElement).closest("#zoom-controls")) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("#zoom-controls, #simulate-fab, #sim-pause-fab, #sim-toast")) return;
     panning = true;
     viewport.classList.add("is-panning");
     startPan = { x: view.panX, y: view.panY };
@@ -299,8 +646,8 @@ function setupViewportControls() {
 
 function showStatus(text: string) {
   const status = document.getElementById("status");
-  const wrap = document.getElementById("canvas-wrap");
-  if (wrap) wrap.style.display = "none";
+  const shell = document.getElementById("app-shell");
+  if (shell) shell.style.display = "none";
   if (status) {
     status.textContent = text;
     status.style.display = "flex";
@@ -367,20 +714,24 @@ function renderArchitecture(
   preserveView = false,
 ) {
   const status = document.getElementById("status");
+  const shell = document.getElementById("app-shell");
   const wrap = document.getElementById("canvas-wrap");
   const svg = getSvgEl();
   const titleEl = document.getElementById("canvas-title");
-  if (!wrap || !svg) return;
+  if (!shell || !wrap || !svg) return;
 
   lastRendered = { arch, title };
   if (hostTheme) lastHostTheme = hostTheme;
   const nodes = (arch.nodes ?? []).filter((n) => n.type !== "containerNode");
   const edges = arch.edges ?? [];
   const colors = themeColors(hostTheme);
+  const simActive = liveNodeMetrics.size > 0;
+  const nodeH = simActive ? NODE_H_SIM : NODE_H;
   applyChromeTheme(hostTheme);
   setupViewportControls();
 
   if (status) status.style.display = "none";
+  shell.style.display = "flex";
   wrap.style.display = "block";
   if (titleEl) {
     titleEl.textContent = title ?? "Pinpole architecture";
@@ -405,7 +756,7 @@ function renderArchitecture(
     minX = Math.min(minX, p.x);
     minY = Math.min(minY, p.y);
     maxX = Math.max(maxX, p.x + NODE_W);
-    maxY = Math.max(maxY, p.y + NODE_H);
+    maxY = Math.max(maxY, p.y + nodeH);
   }
 
   const contentW = Math.max(360, maxX - minX);
@@ -434,9 +785,9 @@ function renderArchitecture(
     const t = positions.get(e.target);
     if (!s || !t) continue;
     const x1 = s.x + ox + NODE_W;
-    const y1 = s.y + oy + NODE_H / 2;
+    const y1 = s.y + oy + nodeH / 2;
     const x2 = t.x + ox;
-    const y2 = t.y + oy + NODE_H / 2;
+    const y2 = t.y + oy + nodeH / 2;
     const mx = (x1 + x2) / 2;
     parts.push(
       `<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="${colors.edge}" stroke-width="1.75" stroke-dasharray="6 4" marker-end="url(#arrow)"/>`,
@@ -455,21 +806,34 @@ function renderArchitecture(
     const label = escapeXml(nodeLabel(n));
     const svc = nodeService(n);
     const badge = configBadge(n);
-    const iconY = (NODE_H - ICON_SIZE) / 2;
-    parts.push(
-      `<g transform="translate(${x},${y})">` +
-        `<rect width="${NODE_W}" height="${NODE_H}" rx="10" fill="${colors.card}" stroke="${colors.border}" stroke-width="1"/>` +
-        nodeIconMarkup(svc, ICON_X, iconY, colors) +
-        `<text x="${TEXT_X}" y="24" font-size="13" font-weight="600" fill="${colors.title}">${label}</text>` +
-        (svc
-          ? `<text x="${TEXT_X}" y="42" font-size="10" letter-spacing="0.5" fill="${colors.sub}">${escapeXml(svc.toUpperCase().replace(/-/g, " "))}</text>`
-          : "") +
-        (badge
-          ? `<rect x="${TEXT_X}" y="50" width="${Math.min(130, badge.length * 6 + 16)}" height="16" rx="8" fill="#6366f1" opacity="0.15"/>` +
-            `<text x="${TEXT_X + 8}" y="62" font-size="9" font-weight="600" fill="#6366f1">${escapeXml(badge)}</text>`
-          : "") +
-        `</g>`,
-    );
+    const live = liveNodeMetrics.get(n.id);
+    const strokeColor = live ? (live.healthy ? "#22c55e" : "#ef4444") : colors.border;
+    const strokeW = live ? 2 : 1;
+    const iconY = (nodeH - ICON_SIZE) / 2;
+    let nodeInner =
+      `<rect width="${NODE_W}" height="${nodeH}" rx="10" fill="${colors.card}" stroke="${strokeColor}" stroke-width="${strokeW}"/>` +
+      nodeIconMarkup(svc, ICON_X, iconY, colors) +
+      `<text x="${TEXT_X}" y="24" font-size="13" font-weight="600" fill="${colors.title}">${label}</text>` +
+      (svc
+        ? `<text x="${TEXT_X}" y="42" font-size="10" letter-spacing="0.5" fill="${colors.sub}">${escapeXml(svc.toUpperCase().replace(/-/g, " "))}</text>`
+        : "");
+
+    if (live) {
+      const spark = sparklineSvg(live.rpsHistory, 48, 12);
+      const barW = Math.min(NODE_W - 20, (live.loadPercent / 100) * (NODE_W - 20));
+      nodeInner +=
+        `<text x="${TEXT_X}" y="58" font-size="11" font-weight="600" fill="${colors.title}">${live.inputRate.toLocaleString()} RPS</text>` +
+        (spark ? `<g transform="translate(${TEXT_X + 62},48)">${spark}</g>` : "") +
+        `<text x="${TEXT_X}" y="72" font-size="10" fill="${colors.sub}">${live.latencyMs}ms</text>` +
+        `<rect x="10" y="${nodeH - 8}" width="${NODE_W - 20}" height="4" rx="2" fill="${colors.border}" opacity="0.5"/>` +
+        `<rect x="10" y="${nodeH - 8}" width="${barW}" height="4" rx="2" fill="${live.healthy ? "#3b82f6" : "#ef4444"}"/>`;
+    } else if (badge) {
+      nodeInner +=
+        `<rect x="${TEXT_X}" y="50" width="${Math.min(130, badge.length * 6 + 16)}" height="16" rx="8" fill="#6366f1" opacity="0.15"/>` +
+        `<text x="${TEXT_X + 8}" y="62" font-size="9" font-weight="600" fill="#6366f1">${escapeXml(badge)}</text>`;
+    }
+
+    parts.push(`<g transform="translate(${x},${y})">${nodeInner}</g>`);
   }
 
   svg.innerHTML = parts.join("");
@@ -516,8 +880,16 @@ async function applyToolResult(result: {
     return;
   }
   const payload = (result.structuredContent ?? {}) as CanvasPayload;
+  lastCanvasPayload = payload;
+  persistCanvasPayload(payload);
 
   resolveIconBaseUrl(payload);
+
+  if (payload.capabilities?.includes("simulate")) {
+    setupSimulateMode(payload);
+  } else {
+    hideSimulateMode();
+  }
 
   if (payload.theme) {
     applyThemePayload(payload.theme);
@@ -529,6 +901,24 @@ async function applyToolResult(result: {
 
   // Render inline SVG — works inside Cursor's MCP sandbox (nested iframes do not).
   if (payload.architecture?.nodes?.length) {
+    // #region agent log
+    fetch("http://127.0.0.1:7917/ingest/a52db9ce-0329-413f-92e4-cbf6ffc3b0e4", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "d34ffa" },
+      body: JSON.stringify({
+        sessionId: "d34ffa",
+        runId: "post-fix-3",
+        hypothesisId: "H9",
+        location: "canvas-view.ts:applyToolResult",
+        message: "rendering inline SVG architecture",
+        data: {
+          nodeCount: payload.architecture.nodes.length,
+          simulate: Boolean(payload.capabilities?.includes("simulate")),
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {});
+    // #endregion
     renderArchitecture(payload.architecture, payload.title);
     return;
   }
@@ -549,8 +939,43 @@ async function applyToolResult(result: {
   showStatus(payload.message ?? "Waiting for Pinpole canvas…");
 }
 
+function tryRestoreCanvasFromStorage(source: "connect" | "visibility") {
+  if (toolResultReceived && lastRendered?.arch?.nodes?.length) {
+    if (lastCanvasPayload?.capabilities?.includes("simulate")) {
+      setupSimulateMode(lastCanvasPayload);
+    }
+    return;
+  }
+  const restored = restoreCanvasPayload();
+  if (!restored?.architecture?.nodes?.length) return;
+
+  // #region agent log
+  fetch("http://127.0.0.1:7917/ingest/a52db9ce-0329-413f-92e4-cbf6ffc3b0e4", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "d34ffa" },
+    body: JSON.stringify({
+      sessionId: "d34ffa",
+      runId: "persist-fix-1",
+      hypothesisId: "H12",
+      location: "canvas-view.ts:tryRestoreCanvasFromStorage",
+      message: "restored canvas payload from sessionStorage",
+      data: {
+        source,
+        nodeCount: restored.architecture.nodes.length,
+        simulate: Boolean(restored.capabilities?.includes("simulate")),
+        projectId: restored.projectId,
+      },
+      timestamp: Date.now(),
+    }),
+  }).catch(() => {});
+  // #endregion
+
+  void applyToolResult({ structuredContent: restored });
+}
+
 const app = new App({ name: "pinpole-canvas", version: "1.0.0" }, {}, { autoResize: true });
 app.ontoolresult = (result) => {
+  toolResultReceived = true;
   void applyToolResult(result);
 };
 app.onhostcontextchanged = (ctx) => {
@@ -567,4 +992,17 @@ void app.connect().then(() => {
   if (status && status.style.display !== "none") {
     status.textContent = "Pinpole canvas ready — waiting for architecture…";
   }
+  window.setTimeout(() => tryRestoreCanvasFromStorage("connect"), 150);
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    tryRestoreCanvasFromStorage("visibility");
+  } else if (lastCanvasPayload) {
+    persistSimSession(lastCanvasPayload);
+  }
+});
+
+window.addEventListener("pagehide", () => {
+  if (lastCanvasPayload) persistSimSession(lastCanvasPayload);
 });

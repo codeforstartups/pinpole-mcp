@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { getUiCapability } from "@modelcontextprotocol/ext-apps/server";
 
 import { PinpoleClient } from "./client.js";
 import { registerPinpoleCanvasApp } from "./register-canvas-app.js";
@@ -8,15 +9,15 @@ import { PINPOLE_MCP_VERSION } from "./version.js";
 
 export const PINPOLE_MCP_INSTRUCTIONS = `Pinpole MCP — design cloud architectures on the Pinpole canvas.
 
-Canvas in Cursor (with PINPOLE_API_TOKEN set):
-- Canvas tools mint a short-lived embed URL and return an inline read-only canvas in chat
-  (MCP App / iframe). No Pinpole browser login is required for the embed.
-- Fallback links: **Pinpole canvas**, **Open in Cursor Simple Browser**, and
-  **Open interactive canvas in Pinpole** (full drag-and-drop editor; requires sign-in).
-- structuredContent.embedUrl is the tokenized /embed/canvas link; prefer it for browser_navigate.
+Canvas in Cursor / Claude (with PINPOLE_API_TOKEN set):
+- pinpole_build_architecture and pinpole_draw_on_canvas return the **real Pinpole simulation canvas**
+  inline in chat (/embed/simulate) with the Simulate button and live traffic controls.
+- pinpole_open_simulation_canvas and pinpole_show_canvas open the same simulation canvas for an
+  existing project + workspace. Prefer these when the user asks to show, open, or simulate the canvas in chat.
+- pinpole_open_canvas is read-only preview only (SVG / /embed/canvas) — not for live simulation.
+- No Pinpole browser login is required for embed URLs. structuredContent.embedUrl is the tokenized link.
 
-Canvas tools: pinpole_build_architecture, pinpole_draw_on_canvas, pinpole_open_canvas.
-Simulation canvas (real Pinpole UI + live Simulate): pinpole_open_simulation_canvas.`;
+Fallback links: **Pinpole canvas**, **Open in Cursor Simple Browser**, **Open interactive canvas in Pinpole**.`;
 
 export function createPinpoleMcpServer(client: PinpoleClient): McpServer {
   const server = new McpServer(
@@ -29,6 +30,33 @@ export function createPinpoleMcpServer(client: PinpoleClient): McpServer {
   registerPinpoleCanvasApp(server);
   registerPinpoleSimulationCanvasApp(server);
   registerPinpoleTools(server, client);
+
+  // #region agent log
+  server.server.oninitialized = () => {
+    const clientCaps = server.server.getClientCapabilities();
+    const clientVersion = server.server.getClientVersion();
+    const uiCap = getUiCapability(clientCaps);
+    fetch("http://127.0.0.1:7917/ingest/a52db9ce-0329-413f-92e4-cbf6ffc3b0e4", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "d34ffa" },
+      body: JSON.stringify({
+        sessionId: "d34ffa",
+        runId: "pre-fix",
+        hypothesisId: "H1",
+        location: "mcp-server.ts:oninitialized",
+        message: "MCP client initialized — UI extension capability",
+        data: {
+          clientName: clientVersion?.name ?? null,
+          hasUiExtension: Boolean(uiCap),
+          uiMimeTypes: uiCap?.mimeTypes ?? null,
+          clientExtensions:
+            (clientCaps as { extensions?: Record<string, unknown> } | undefined)?.extensions ?? null,
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {});
+  };
+  // #endregion
 
   return server;
 }

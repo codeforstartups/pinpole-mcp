@@ -7,6 +7,8 @@ import { graphSchema, teamIdSchema, trafficSchema } from "../schemas/common.js";
 import { errText, textAnd } from "../schemas/responses.js";
 import { canvasResult } from "../schemas/canvas.js";
 import { CANVAS_TOOL_UI_META } from "../register-canvas-app.js";
+import { SIMULATION_CANVAS_TOOL_UI_META } from "../register-simulation-canvas-app.js";
+import { simulationCanvasResultForWorkspace } from "./simulation-canvas.js";
 import { buildTraffic, resolveTarget } from "./helpers.js";
 export function registerArchitectureTools(server, clientOrFactory) {
     const getClient = () => resolveClient(clientOrFactory);
@@ -14,8 +16,9 @@ export function registerArchitectureTools(server, clientOrFactory) {
         title: "Build architecture (design + draw on canvas)",
         annotations: { destructiveHint: false },
         description: "Turn a natural-language description into a cloud architecture and draw it on the Pinpole canvas. " +
-            "Returns an inline read-only canvas in chat (when PAT is set) plus links to open in Cursor or Pinpole.",
-        _meta: CANVAS_TOOL_UI_META,
+            "Returns the real Pinpole simulation canvas inline in chat (when PAT is set) with the Simulate button. " +
+            "Use pinpole_open_canvas for a read-only preview only.",
+        _meta: SIMULATION_CANVAS_TOOL_UI_META,
         inputSchema: {
             prompt: z.string().min(1),
             title: z.string().optional(),
@@ -53,7 +56,7 @@ export function registerArchitectureTools(server, clientOrFactory) {
                 explanation: arch.explanation,
                 ...(cost ? { simulation: cost } : {}),
             };
-            return canvasResult(client, target.projectId, target.workspaceId, out, `Architecture drawn (${graph.nodes.length} nodes).`, teamId);
+            return simulationCanvasResultForWorkspace(client, target.projectId, target.workspaceId, out, `Architecture drawn (${graph.nodes.length} nodes). Simulation canvas ready inline.`, teamId);
         }
         catch (e) {
             return errText(e);
@@ -86,8 +89,8 @@ export function registerArchitectureTools(server, clientOrFactory) {
     registerAppTool(server, "pinpole_draw_on_canvas", {
         title: "Draw nodes + connections on the Pinpole canvas",
         annotations: { destructiveHint: false },
-        description: "Persist an architecture graph to the Pinpole canvas. Returns an inline read-only canvas in chat when PAT is set.",
-        _meta: CANVAS_TOOL_UI_META,
+        description: "Persist an architecture graph to the Pinpole canvas. Returns the real simulation canvas inline in chat when PAT is set.",
+        _meta: SIMULATION_CANVAS_TOOL_UI_META,
         inputSchema: {
             graph: graphSchema,
             title: z.string().optional(),
@@ -108,7 +111,7 @@ export function registerArchitectureTools(server, clientOrFactory) {
                 nodeCount: canvasArch.nodes.length,
                 edgeCount: canvasArch.edges.length,
             };
-            return canvasResult(client, target.projectId, target.workspaceId, out, `Canvas updated (${canvasArch.nodes.length} nodes).`, teamId);
+            return simulationCanvasResultForWorkspace(client, target.projectId, target.workspaceId, out, `Canvas updated (${canvasArch.nodes.length} nodes). Simulation canvas ready inline.`, teamId);
         }
         catch (e) {
             return errText(e);

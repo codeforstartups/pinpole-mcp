@@ -42,6 +42,7 @@
     "test": "npm run build && node scripts/smoke-test.mjs",
     "test:tools": "node scripts/tools-list.mjs",
     "test:integration": "node scripts/integration-local.mjs",
+    "test:simulation-canvas": "node scripts/test-simulation-canvas.mjs",
     "test:parity": "node scripts/parity-check.mjs",
     "test:e2e": "node scripts/e2e-http.mjs",
     "prepublishOnly": "npm run build"
