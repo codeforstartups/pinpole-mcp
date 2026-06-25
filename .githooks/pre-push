@@ -12,7 +12,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$local_sha" = "0000000000000000000000000000000000000000" ] && continue
 
   if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
-  range="$local_sha"
+    # New branch: only check commits ahead of origin/main, not entire history.
+    base="$(git merge-base origin/main "$local_sha" 2>/dev/null || echo origin/main)"
+    range="${base}..${local_sha}"
   else
     range="${remote_sha}..${local_sha}"
   fi
@@ -20,7 +22,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   for commit in $(git rev-list "$range" 2>/dev/null); do
     if ! git cat-file -p "$commit" 2>/dev/null | grep -q '^gpgsig '; then
       echo "pinpole-mcp: refusing push — commit $commit is not signed." >&2
-      echo "Commit again after running: npm run setup:hooks && ssh-add ~/.ssh/id_ed25519" >&2
+      echo "Run: npm run setup:hooks && ssh-add ~/.ssh/id_ed25519_codeforstartups" >&2
       exit 1
     fi
   done
