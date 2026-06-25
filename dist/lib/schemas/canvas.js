@@ -23,7 +23,7 @@ export function canvasOpenHints(viewUrl, hasEmbed) {
             "For the full interactive editor (drag-and-drop), use **Open interactive canvas in Pinpole**.",
     };
 }
-async function fetchWorkspaceArchitecture(client, projectId, workspaceId, teamId) {
+export async function fetchWorkspaceArchitecture(client, projectId, workspaceId, teamId) {
     try {
         const { workspace } = await client.getWorkspace(projectId, workspaceId, teamId);
         const w = workspace;

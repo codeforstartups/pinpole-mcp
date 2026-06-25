@@ -1,11 +1,19 @@
 {
   "mcpServers": {
     "pinpole": {
-      "command": "npx",
-      "args": ["-y", "@pinpole/mcp"],
+      "command": "node",
+      "args": ["/absolute/path/to/pinpole-mcp/dist/server.js"],
       "env": {
         "PINPOLE_API_TOKEN": "pp_live_REPLACE_ME",
         "PINPOLE_BASE_URL": "https://app.pinpole.cloud"
+      }
+    },
+    "pinpole-local": {
+      "command": "node",
+      "args": ["/absolute/path/to/pinpole-mcp/dist/server.js"],
+      "env": {
+        "PINPOLE_BASE_URL": "http://localhost:3000",
+        "PINPOLE_DEV_USER_ID": "YOUR_FIREBASE_UID"
       }
     }
   }

@@ -10,13 +10,17 @@ export const SIMULATION_CANVAS_TOOL_UI_META = {
     [RESOURCE_URI_META_KEY]: PINPOLE_SIMULATION_CANVAS_UI_URI,
 };
 const SIMULATION_CANVAS_APP_CSP = {
-    connectDomains: ["http://localhost:3000", "https://app.pinpole.cloud"],
+    connectDomains: [
+        "http://localhost:3000",
+        "https://app.pinpole.cloud",
+        "http://127.0.0.1:7917",
+    ],
     frameDomains: ["http://localhost:3000", "https://app.pinpole.cloud"],
     resourceDomains: ["http://localhost:3000", "https://app.pinpole.cloud"],
 };
 function loadSimulationCanvasAppHtml() {
     const here = dirname(fileURLToPath(import.meta.url));
-    const path = join(here, "..", "mcp-apps", "canvas-simulate.html");
+    const path = join(here, "..", "mcp-apps", "canvas.html");
     return readFileSync(path, "utf8");
 }
 let cachedHtml;
@@ -30,14 +34,36 @@ export function registerPinpoleSimulationCanvasApp(server) {
     registerAppResource(server, "Pinpole simulation canvas", PINPOLE_SIMULATION_CANVAS_UI_URI, {
         description: "Interactive Pinpole architecture canvas with live simulation for inline chat display.",
         _meta: { ui: { csp: SIMULATION_CANVAS_APP_CSP, prefersBorder: true } },
-    }, async () => ({
-        contents: [
-            {
-                uri: PINPOLE_SIMULATION_CANVAS_UI_URI,
-                mimeType: RESOURCE_MIME_TYPE,
-                text: simulationCanvasAppHtml(),
-                _meta: { ui: { csp: SIMULATION_CANVAS_APP_CSP } },
-            },
-        ],
-    }));
+    }, async () => {
+        const html = simulationCanvasAppHtml();
+        // #region agent log
+        fetch("http://127.0.0.1:7917/ingest/a52db9ce-0329-413f-92e4-cbf6ffc3b0e4", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "d34ffa" },
+            body: JSON.stringify({
+                sessionId: "d34ffa",
+                runId: "pre-fix",
+                hypothesisId: "H4",
+                location: "register-simulation-canvas-app.ts:read",
+                message: "MCP App resource read",
+                data: {
+                    uri: PINPOLE_SIMULATION_CANVAS_UI_URI,
+                    htmlLength: html.length,
+                    mimeType: RESOURCE_MIME_TYPE,
+                },
+                timestamp: Date.now(),
+            }),
+        }).catch(() => { });
+        // #endregion
+        return {
+            contents: [
+                {
+                    uri: PINPOLE_SIMULATION_CANVAS_UI_URI,
+                    mimeType: RESOURCE_MIME_TYPE,
+                    text: html,
+                    _meta: { ui: { csp: SIMULATION_CANVAS_APP_CSP } },
+                },
+            ],
+        };
+    });
 }
