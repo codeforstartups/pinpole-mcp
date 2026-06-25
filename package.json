@@ -46,6 +46,8 @@
     "test:parity": "node scripts/parity-check.mjs",
     "test:e2e": "node scripts/e2e-http.mjs",
     "audit:security": "node scripts/security-audit.mjs",
+    "setup:hooks": "node scripts/setup-git-hooks.mjs",
+    "resign:commits": "node scripts/resign-unpushed.mjs",
     "prepublishOnly": "npm run build"
   },
   "engines": {
