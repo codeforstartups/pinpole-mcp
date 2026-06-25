@@ -1,6 +1,7 @@
 /**
  * Tool results for Pinpole simulation canvas — real embed in chat (no SVG fallback).
  */
+import { mcpIconBaseUrl } from "../mcp-apps/icon-base-url.js";
 import { SIMULATION_CANVAS_TOOL_UI_META } from "../register-simulation-canvas-app.js";
 import { fetchWorkspaceArchitecture } from "./canvas.js";
 export function cursorSimpleBrowserUri(url) {
@@ -45,7 +46,7 @@ export async function simulationCanvasResult(client, projectId, workspaceId, str
     const workspaceArch = await fetchWorkspaceArchitecture(client, projectId, workspaceId, teamId);
     const title = workspaceArch?.title ?? (await fetchWorkspaceTitle(client, projectId, workspaceId, teamId));
     const architecture = workspaceArch?.architecture ?? { nodes: [], edges: [] };
-    const iconBaseUrl = `${client.baseUrl.replace(/\/+$/, "")}/api/awsicon`;
+    const iconBaseUrl = mcpIconBaseUrl(client.baseUrl);
     const payload = {
         ...structured,
         canvasUrl,

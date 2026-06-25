@@ -3,6 +3,7 @@
  */
 
 import type { PinpoleClient } from "../client.js";
+import { mcpIconBaseUrl } from "../mcp-apps/icon-base-url.js";
 import { SIMULATION_CANVAS_TOOL_UI_META } from "../register-simulation-canvas-app.js";
 import { fetchWorkspaceArchitecture, type CanvasArchitecture } from "./canvas.js";
 
@@ -87,7 +88,7 @@ export async function simulationCanvasResult(
   const workspaceArch = await fetchWorkspaceArchitecture(client, projectId, workspaceId, teamId);
   const title = workspaceArch?.title ?? (await fetchWorkspaceTitle(client, projectId, workspaceId, teamId));
   const architecture = workspaceArch?.architecture ?? { nodes: [], edges: [] };
-  const iconBaseUrl = `${client.baseUrl.replace(/\/+$/, "")}/api/awsicon`;
+  const iconBaseUrl = mcpIconBaseUrl(client.baseUrl);
 
   const payload: SimulationCanvasResultPayload = {
     ...structured,

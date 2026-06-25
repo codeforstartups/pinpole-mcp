@@ -36,7 +36,7 @@
     "docs"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/build-mcp-apps.mjs",
+    "build": "node scripts/bundle-mcp-icons.mjs && tsc -p tsconfig.json && node scripts/build-mcp-apps.mjs",
     "start": "node dist/server.js",
     "start:http": "node dist/http-server.js",
     "test": "npm run build && node scripts/smoke-test.mjs",
@@ -45,6 +45,7 @@
     "test:simulation-canvas": "node scripts/test-simulation-canvas.mjs",
     "test:parity": "node scripts/parity-check.mjs",
     "test:e2e": "node scripts/e2e-http.mjs",
+    "audit:security": "node scripts/security-audit.mjs",
     "prepublishOnly": "npm run build"
   },
   "engines": {

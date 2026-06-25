@@ -3,7 +3,8 @@
  * Uses native SVG (sandbox-safe). Nested iframes to /embed/canvas are blocked in Cursor's MCP sandbox.
  */
 import { App } from "@modelcontextprotocol/ext-apps/app-with-deps";
-import { iconUrl } from "./service-icons.js";
+import { PINPOLE_PUBLIC_ICON_BASE_URL, sandboxSafeIconBaseUrl } from "./icon-base-url.js";
+import { hydrateDiagramIcons, nodeIconFetchUrl } from "./icon-hydration.js";
 import {
   InlineSimulation,
   createSimulationSidebarUi,
@@ -397,19 +398,19 @@ let lastHostTheme: Theme | undefined;
 let world: World = { w: 2400, h: 1800 };
 let contentBounds: Bounds = { x: 0, y: 0, w: 360, h: 280 };
 let view: View = { panX: 0, panY: 0, zoom: 1 };
-let iconBaseUrl = "https://app.pinpole.cloud/api/awsicon";
+let iconBaseUrl = PINPOLE_PUBLIC_ICON_BASE_URL;
 let viewportControlsBound = false;
 let zoomButtonsBound = false;
 let initialFitDone = false;
 
 function resolveIconBaseUrl(payload: CanvasPayload) {
   if (payload.iconBaseUrl) {
-    iconBaseUrl = payload.iconBaseUrl;
+    iconBaseUrl = sandboxSafeIconBaseUrl(payload.iconBaseUrl);
     return;
   }
   if (payload.embedUrl) {
     try {
-      iconBaseUrl = `${new URL(payload.embedUrl).origin}/api/awsicon`;
+      iconBaseUrl = sandboxSafeIconBaseUrl(`${new URL(payload.embedUrl).origin}/api/awsicon`);
     } catch {
       // keep existing default
     }
@@ -422,11 +423,14 @@ function nodeIconMarkup(
   iy: number,
   colors: ReturnType<typeof themeColors>,
 ): string {
-  const href = iconUrl(iconBaseUrl, serviceType);
-  if (!href) return `<rect width="4" height="${NODE_H}" rx="2" fill="#6366f1"/>`;
+  const fetchUrl = nodeIconFetchUrl(serviceType);
+  if (!fetchUrl) return `<rect width="4" height="${NODE_H}" rx="2" fill="#6366f1"/>`;
   return (
     `<rect x="${ix}" y="${iy}" width="${ICON_SIZE}" height="${ICON_SIZE}" rx="6" fill="${colors.card}" stroke="${colors.border}" stroke-width="1"/>` +
-    `<image x="${ix}" y="${iy}" width="${ICON_SIZE}" height="${ICON_SIZE}" href="${escapeXml(href)}" preserveAspectRatio="xMidYMid meet"/>`
+    `<image class="pinpole-node-icon" x="${ix}" y="${iy}" width="${ICON_SIZE}" height="${ICON_SIZE}"` +
+    ` data-icon-url="${escapeXml(fetchUrl)}"` +
+    (serviceType ? ` data-service-type="${escapeXml(serviceType)}"` : "") +
+    ` preserveAspectRatio="xMidYMid meet"/>`
   );
 }
 function applyThemePayload(theme?: Theme) {
@@ -837,6 +841,7 @@ function renderArchitecture(
   }
 
   svg.innerHTML = parts.join("");
+  void hydrateDiagramIcons(svg);
 
   if (preserveView) {
     applyViewBox();

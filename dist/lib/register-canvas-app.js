@@ -11,9 +11,22 @@ export const CANVAS_TOOL_UI_META = {
 };
 /** Embed iframe (frameDomains) + API fetch fallback (connectDomains). */
 const CANVAS_APP_CSP = {
-    connectDomains: ["http://localhost:3000", "https://app.pinpole.cloud"],
-    frameDomains: ["http://localhost:3000", "https://app.pinpole.cloud"],
-    resourceDomains: ["http://localhost:3000", "https://app.pinpole.cloud"],
+    connectDomains: [
+        "http://localhost:3000",
+        "https://app.pinpole.cloud",
+        "https://*.trycloudflare.com",
+    ],
+    frameDomains: [
+        "http://localhost:3000",
+        "https://app.pinpole.cloud",
+        "https://*.trycloudflare.com",
+    ],
+    resourceDomains: [
+        "http://localhost:3000",
+        "https://app.pinpole.cloud",
+        "https://*.trycloudflare.com",
+        "data:",
+    ],
 };
 function loadCanvasAppHtml() {
     const here = dirname(fileURLToPath(import.meta.url));

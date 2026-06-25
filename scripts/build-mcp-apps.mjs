@@ -3,19 +3,18 @@
  * Bundle MCP App HTML for inline chat rendering (Cursor / Claude MCP Apps).
  */
 import * as esbuild from "esbuild";
+import { readFileSync } from "node:fs";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(root, "dist", "mcp-apps");
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const MCP_BUILD_MARKER = `Pinpole MCP v${pkg.version}`;
 
-const apps = [
-  {
-    entry: join(root, "lib", "mcp-apps", "canvas-view.ts"),
-    outFile: join(outDir, "canvas.html"),
-    title: "Pinpole canvas",
-    body: `
+function canvasAppBody(marker, buildVersion) {
+  return `
   <div id="status">Loading Pinpole canvas…</div>
   <div id="app-shell" style="display:none">
     <div id="canvas-column">
@@ -31,6 +30,7 @@ const apps = [
           <button id="simulate-fab" type="button" style="display:none"><span class="fab-icon">▶</span> Simulate</button>
           <button id="sim-pause-fab" type="button" style="display:none">⏸ Pause</button>
           <div id="sim-toast" style="display:none"></div>
+          <div id="pinpole-build-marker" data-build="${buildVersion}" aria-hidden="true">${marker}</div>
         </div>
       </div>
     </div>
@@ -84,7 +84,15 @@ const apps = [
         <div id="sim-node-list"><div class="sim-node-empty">Start simulation to see node metrics.</div></div>
       </div>
     </aside>
-  </div>`,
+  </div>`;
+}
+
+const apps = [
+  {
+    entry: join(root, "lib", "mcp-apps", "canvas-view.ts"),
+    outFile: join(outDir, "canvas.html"),
+    title: "Pinpole canvas",
+    body: canvasAppBody(MCP_BUILD_MARKER, pkg.version),
     styles: `
     html, body { margin: 0; padding: 0; width: 100%; background: #0f111a; font-family: system-ui, -apple-system, sans-serif; }
     #status {
@@ -144,6 +152,13 @@ const apps = [
       z-index: 10; padding: 8px 14px; border-radius: 8px;
       background: rgba(17,24,39,0.92); color: #e5e7eb; font-size: 12px;
       border: 1px solid #374151; white-space: nowrap; pointer-events: none;
+    }
+    #pinpole-build-marker {
+      position: absolute; top: 8px; right: 10px; z-index: 25;
+      font-size: 10px; font-weight: 600; letter-spacing: 0.02em;
+      color: #9ca3af; background: rgba(15, 17, 26, 0.75);
+      border: 1px solid #30363d; border-radius: 6px;
+      padding: 3px 8px; pointer-events: none; user-select: none;
     }
     #sim-sidebar {
       width: 340px; flex-shrink: 0; display: none; flex-direction: column;
@@ -243,7 +258,7 @@ for (const app of apps) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${app.title}</title>
+  <title>${app.title} — ${MCP_BUILD_MARKER}</title>
   <style>${app.styles}</style>
 </head>
 <body>
