@@ -7,6 +7,7 @@
  */
 
 import type { PinpoleClient } from "../client.js";
+import { mcpIconBaseUrl } from "../mcp-apps/icon-base-url.js";
 
 export type CanvasOpenHints = {
   /** Prefer embed URL when available — no login required */
@@ -131,7 +132,7 @@ export async function canvasResult(
   const hints = canvasOpenHints(viewUrl, Boolean(embedUrl));
   const workspaceArch = await fetchWorkspaceArchitecture(client, projectId, workspaceId, teamId);
   const architecture = workspaceArch?.architecture ?? { nodes: [], edges: [] };
-  const iconBaseUrl = `${client.baseUrl.replace(/\/+$/, "")}/api/awsicon`;
+  const iconBaseUrl = mcpIconBaseUrl(client.baseUrl);
   const payload: CanvasResultPayload = {
     ...structured,
     canvasUrl,

@@ -5,6 +5,7 @@
  * (`/embed/canvas?t=…`) so Cursor can render the read-only canvas inline without
  * loading the full Pinpole app or requiring browser login.
  */
+import { mcpIconBaseUrl } from "../mcp-apps/icon-base-url.js";
 /** VS Code Simple Browser: opens a URL in an editor panel inside Cursor. */
 export function cursorSimpleBrowserUri(url) {
     return `command:simpleBrowser.show?${encodeURIComponent(JSON.stringify([url]))}`;
@@ -61,7 +62,7 @@ export async function canvasResult(client, projectId, workspaceId, structured, s
     const hints = canvasOpenHints(viewUrl, Boolean(embedUrl));
     const workspaceArch = await fetchWorkspaceArchitecture(client, projectId, workspaceId, teamId);
     const architecture = workspaceArch?.architecture ?? { nodes: [], edges: [] };
-    const iconBaseUrl = `${client.baseUrl.replace(/\/+$/, "")}/api/awsicon`;
+    const iconBaseUrl = mcpIconBaseUrl(client.baseUrl);
     const payload = {
         ...structured,
         canvasUrl,

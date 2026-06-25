@@ -23,9 +23,19 @@ const SIMULATION_CANVAS_APP_CSP = {
     "http://localhost:3000",
     "https://app.pinpole.cloud",
     "http://127.0.0.1:7917",
+    "https://*.trycloudflare.com",
   ],
-  frameDomains: ["http://localhost:3000", "https://app.pinpole.cloud"],
-  resourceDomains: ["http://localhost:3000", "https://app.pinpole.cloud"],
+  frameDomains: [
+    "http://localhost:3000",
+    "https://app.pinpole.cloud",
+    "https://*.trycloudflare.com",
+  ],
+  resourceDomains: [
+    "http://localhost:3000",
+    "https://app.pinpole.cloud",
+    "https://*.trycloudflare.com",
+    "data:",
+  ],
 };
 
 function loadSimulationCanvasAppHtml(): string {

@@ -1,9 +1,9 @@
 {
-  "_comment": "Local testing against a dev server started with ALLOW_DEV_USER_HEADER=1. PINPOLE_DEV_USER_ID is your Firebase user id (uid).",
+  "_comment": "Local Claude/Cursor testing. Use node dist/server.js — NOT npx @pinpole/mcp (published npm lacks your local fixes until you publish).",
   "mcpServers": {
-    "pinpole": {
+    "pinpole-local": {
       "command": "node",
-      "args": ["/absolute/path/to/pinpole-mcp/dist/server.js"],
+      "args": ["/Users/adarshsingh/Developer/skugal/pinpole-mcp/dist/server.js"],
       "env": {
         "PINPOLE_BASE_URL": "http://localhost:3000",
         "PINPOLE_DEV_USER_ID": "YOUR_FIREBASE_UID"
