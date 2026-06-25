@@ -1,0 +1,9 @@
+#!/bin/sh
+# Confirm the new commit is signed (informational).
+
+if git cat-file -p HEAD 2>/dev/null | grep -q '^gpgsig '; then
+  echo "pinpole-mcp: commit signed — safe to push from GitHub Desktop." >&2
+else
+  echo "pinpole-mcp: warning — HEAD is not signed; push to main will be rejected." >&2
+  echo "Ensure commit.gpgsign=true and your SSH signing key is loaded." >&2
+fi

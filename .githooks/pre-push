@@ -1,0 +1,32 @@
+#!/bin/sh
+# Block push when unpushed commits are unsigned.
+
+set -e
+
+remote_name="$1"
+remote_url="$2"
+
+signing_key_on_github_msg="If push still fails with 'verified signatures', add your SSH public key as a Signing key on the codeforstartups GitHub account: https://github.com/settings/keys"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "0000000000000000000000000000000000000000" ] && continue
+
+  if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+  range="$local_sha"
+  else
+    range="${remote_sha}..${local_sha}"
+  fi
+
+  for commit in $(git rev-list "$range" 2>/dev/null); do
+    if ! git cat-file -p "$commit" 2>/dev/null | grep -q '^gpgsig '; then
+      echo "pinpole-mcp: refusing push — commit $commit is not signed." >&2
+      echo "Commit again after running: npm run setup:hooks && ssh-add ~/.ssh/id_ed25519" >&2
+      exit 1
+    fi
+  done
+done
+
+echo "pinpole-mcp: all commits to push are signed." >&2
+echo "pinpole-mcp: $signing_key_on_github_msg" >&2
+
+exit 0
