@@ -132,6 +132,8 @@ export function registerDeployTools(
         deploymentId: z.string().optional(),
         projectId: z.string().optional(),
         workspaceId: z.string().optional(),
+        accountId: z.string().optional(),
+        region: z.string().optional(),
       },
     },
     async (q) => {
@@ -139,7 +141,7 @@ export function registerDeployTools(
         const client = getClient();
         const creds = requireCredentials(client);
         if (!creds.ok) return authErrorResult(creds.message);
-        const out = await client.getResourceInfo(q as Record<string, string>);
+        const out = await client.getResourceInfo(q as Record<string, unknown>);
         return textAnd(out, out as Record<string, unknown>);
       } catch (e) {
         return errText(e);

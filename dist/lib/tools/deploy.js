@@ -107,6 +107,8 @@ export function registerDeployTools(server, clientOrFactory) {
             deploymentId: z.string().optional(),
             projectId: z.string().optional(),
             workspaceId: z.string().optional(),
+            accountId: z.string().optional(),
+            region: z.string().optional(),
         },
     }, async (q) => {
         try {

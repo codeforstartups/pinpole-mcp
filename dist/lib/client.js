@@ -235,8 +235,8 @@ export class PinpoleClient {
     async getGcpDrift(body) {
         return this.request("/api/deploy/gcp/drift", { method: "POST", body });
     }
-    async getResourceInfo(query) {
-        return this.request("/api/deploy/resource-info", { query });
+    async getResourceInfo(body) {
+        return this.request("/api/deploy/resource-info", { method: "POST", body });
     }
     async deployExecute(body) {
         return this.request("/api/deploy/execute", { method: "POST", body });
