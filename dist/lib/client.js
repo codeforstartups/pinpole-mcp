@@ -290,6 +290,9 @@ export class PinpoleClient {
             body: body ?? {},
         });
     }
+    async createTemplateFromImage(body) {
+        return this.request("/api/templates/from-image", { method: "POST", body });
+    }
     // --- Teams ----------------------------------------------------------------
     async listTeams() {
         return this.request("/api/teams");

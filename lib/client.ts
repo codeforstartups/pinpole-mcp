@@ -436,6 +436,37 @@ export class PinpoleClient {
     });
   }
 
+  async createTemplateFromImage(body: {
+    imageBase64: string;
+    title: string;
+    mimeType?: string;
+    provider?: string;
+    slug?: string;
+    description?: string;
+    category?: string;
+    tags?: string[];
+    difficulty?: string;
+    featured?: boolean;
+    status?: "draft" | "published";
+    prompt?: string;
+    useImageAsPreview?: boolean;
+  }) {
+    return this.request<{
+      template: unknown;
+      templateId: string;
+      slug?: string;
+      status?: string;
+      previewImageUrl?: string;
+      nodeCount: number;
+      serviceNodeCount: number;
+      edgeCount: number;
+      unmappedComponents: string[];
+      warnings: string[];
+      analysis?: string;
+      explanation?: string;
+    }>("/api/templates/from-image", { method: "POST", body });
+  }
+
   // --- Teams ----------------------------------------------------------------
   async listTeams() {
     return this.request<unknown>("/api/teams");

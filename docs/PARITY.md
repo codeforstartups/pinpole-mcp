@@ -52,6 +52,7 @@ telemetry ingest, and pure browser flows) has a matching `pinpole_*` MCP tool or
 | `POST /api/templates/[id]/apply` | `pinpole_apply_template` | MCP_TOOL |
 | `POST /api/templates/[id]/clone` | `pinpole_clone_template` | MCP_TOOL |
 | `POST /api/templates/[id]/rollback` | `pinpole_rollback_template` | MCP_TOOL |
+| `POST /api/templates/from-image` | `pinpole_create_template_from_image` | MCP_TOOL |
 | `GET /api/teams` | `pinpole_list_teams` | MCP_TOOL |
 | `GET /api/teams/[id]` | `pinpole_get_team` | MCP_TOOL |
 | `GET /api/teams/[id]/members` | `pinpole_list_team_members` | MCP_TOOL |
